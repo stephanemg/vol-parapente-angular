@@ -1,0 +1,226 @@
+<!-- Le composant racine contient l'en-tête, les réglages et le rapport météo. -->
+<main>
+  <header>
+    <h1>Vols parapente — Nantes</h1>
+
+    <!-- Le texte sous le titre donne l'heure et la zone de recherche actives. -->
+    @if (report(); as currentReport) {
+      @if (currentReport.now; as now) {
+        <p class="meta">
+          {{ formatCurrentTime(now) }} · rayon {{ currentReport.radiusKm }} km · relief uniquement
+        </p>
+      } @else {
+        <p class="meta">Rayon {{ currentReport.radiusKm }} km · relief uniquement</p>
+      }
+    } @else {
+      <p class="meta">Prévisions de vent — relief uniquement</p>
+    }
+
+    <!-- Les événements input et change mettent à jour les signaux du composant. -->
+    <div class="controls">
+      <label>
+        Rayon
+        <input
+          id="radius"
+          type="number"
+          min="20"
+          max="200"
+          step="10"
+          inputmode="decimal"
+          [value]="radiusKm()"
+          (input)="onRadiusInput($event)"
+        />
+        km
+      </label>
+
+      <label>
+        Prévisions
+        <select id="days" [value]="daysToShow()" (change)="onDaysChange($event)">
+          <option value="1">1 jour</option>
+          <option value="2">2 jours</option>
+          <option value="3">3 jours</option>
+        </select>
+      </label>
+
+      <!-- Le bouton est désactivé pendant les appels réseau pour éviter les doublons. -->
+      <button id="refresh" type="button" [disabled]="isLoading()" (click)="refresh()">
+        Actualiser
+      </button>
+    </div>
+
+    <!-- aria-live permet aux lecteurs d'écran d'annoncer le chargement. -->
+    <p class="status" aria-live="polite">{{ statusMessage() }}</p>
+  </header>
+
+  <!-- Une erreur générale est différente d'une prévision manquante pour un site. -->
+  @if (errorMessage()) {
+    <div class="error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <!-- Les blocs @if et @for sont la syntaxe de contrôle intégrée à Angular 21. -->
+  @if (report(); as data) {
+    @for (error of data.errors; track $index) {
+      <div class="error" role="status">{{ error }}</div>
+    }
+
+    @if (data.isEmpty) {
+      <div class="error">Aucun spot de relief à retenir dans le rayon demandé.</div>
+    } @else {
+      <!-- Première carte : relevés en direct d'une balise ou d'Open-Meteo. -->
+      <section class="card">
+        <h2>
+          EN CE MOMENT —
+          {{ countFlyableSites(data.results) }} site(s) volable(s),
+          {{ countDifficultSites(data.results) }} en conditions difficiles
+        </h2>
+
+        @for (result of data.results; track result.spot.nom + result.spot.km) {
+          <article class="site">
+            <div class="site-title">
+              <span class="distance">{{ result.spot.km }} km</span>
+              <span class="name">{{ result.spot.nom }}</span>
+              <span class="badge" [class]="'badge ' + currentBadgeClass(result)">
+                {{ currentBadge(result) }}
+              </span>
+            </div>
+
+            <div class="details">
+              {{ formatWind(result.speed, result.direction, result.gust) }}
+              ({{ result.source }}) —
+              {{ result.reason === 'conditions OK' ? 'volable' : result.reason }}
+            </div>
+          </article>
+        }
+      </section>
+
+      <!-- Les jours commencent demain; chaque journée donne un badge par site. -->
+      <section class="card">
+        <h2>
+          @if (data.daysToShow === 1) {
+            PRÉVISIONS — DEMAIN
+          } @else {
+            PRÉVISIONS — J+1 À J+{{ data.daysToShow }}
+          }
+        </h2>
+
+        @for (day of displayedDays(); track $index) {
+          <!-- On garde l'indice du jour avant la boucle interne des sites. -->
+          @let dayIndex = $index;
+          <section class="day">
+            <h3>{{ day.label }}</h3>
+
+            @for (result of data.results; track result.spot.nom + result.spot.km) {
+              <!-- Le nom et la distance sont répétés pour lire la page sur téléphone. -->
+              <!-- Chaque site a ses propres heures météo pour cette même journée. -->
+              @let siteDay = result.days[dayIndex];
+              <article class="site">
+                <div class="site-title">
+                  <span class="distance">{{ result.spot.km }} km</span>
+                  <span class="name">{{ result.spot.nom }}</span>
+                  <span class="badge" [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)">
+                    {{ forecastBadge(siteDay, result.spot) }}
+                  </span>
+                </div>
+
+                @if (siteDay.windows.length === 0) {
+                  <div class="empty">
+                    aucun créneau (>= 2 h) · journée :
+                    {{ formatForecastWind(siteDay) }}
+                  </div>
+                } @else {
+                  @for (window of siteDay.windows; track $index) {
+                    <div class="window">
+                      <span class="period">{{ windowPeriod(window) }}</span>
+                      @if (windowAnnotations(window, result.spot); as annotations) {
+                        @if (annotations) {
+                          <span class="warning">{{ annotations }}</span>
+                        }
+                      }
+                      <span class="wind">{{ windowWind(window) }}</span>
+                    </div>
+                  }
+                }
+              </article>
+            }
+          </section>
+        }
+      </section>
+
+      <!-- Cette carte conserve le détail par site de la version HTML d'origine. -->
+      <section class="card">
+        <h2>DÉTAIL DES SITES — du plus prometteur au moins</h2>
+
+        @for (result of data.results; track result.spot.nom + result.spot.km) {
+          <article class="site">
+            <div class="site-title">
+              <span class="distance">{{ result.spot.km }} km</span>
+              <span class="name">{{ result.spot.nom }}</span>
+              <span class="orientation">
+                {{ formatOrientations(result.spot) }}
+              </span>
+            </div>
+
+            <div class="details muted">
+              Vent actuel :
+              {{ formatWind(result.speed, result.direction, result.gust) }}
+              ({{ result.source }}) · orientations :
+              {{ formatOrientations(result.spot) }}
+              @if (result.spot.niveau) {
+                · niveau {{ result.spot.niveau }}
+              }
+            </div>
+
+            @for (day of result.days; track $index) {
+              <section class="day">
+                <div class="day-title">{{ day.label }}</div>
+
+                @if (day.windows.length === 0) {
+                  <div class="empty">pas de fenêtre (>= 2 h)</div>
+                } @else {
+                  @for (window of day.windows; track $index) {
+                    <div class="window">
+                      <span class="period">
+                        {{ windowPeriod(window) }}
+                      </span>
+                      @if (windowAnnotations(window, result.spot); as annotations) {
+                        @if (annotations) {
+                          <span class="warning">{{ annotations }}</span>
+                        }
+                      }
+                      <span class="wind">{{ windowDetail(window) }}</span>
+                    </div>
+                  }
+                }
+              </section>
+            }
+          </article>
+        }
+      </section>
+
+      <!-- Cette liste reprend l'ordre SpotAiR par distance depuis Nantes. -->
+      <section class="card">
+        <h2>ORIENTATIONS FAVORABLES — SpotAiR</h2>
+        <p class="muted">Marge de 22.5° uniquement au-delà des orientations affichées.</p>
+
+        @for (spot of data.spots; track spot.nom + spot.km) {
+          <div class="site-title orientation-row">
+            <span class="distance">{{ spot.km }} km</span>
+            <span class="name">{{ spot.nom }}</span>
+            <span class="orientation">{{ formatOrientations(spot) }}</span>
+          </div>
+        }
+      </section>
+
+      <!-- Les seuils restent visibles afin de rappeler les règles indicatives. -->
+      <section class="card">
+        <h2>SOURCES ET RÈGLES</h2>
+        <p class="footer">
+          Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
+          : vent 10-30 km/h (25-30 difficiles), rafales <= 30 km/h, écart <= 10 km/h et direction
+          favorable. Extension de 22.5° au-delà des secteurs avec avertissement. Rafales inconnues :
+          non évalué. Sites treuil exclus.
+        </p>
+      </section>
+    }
+  }
+</main>

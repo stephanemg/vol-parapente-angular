@@ -1,0 +1,115 @@
+/**
+ * Les types de ce fichier décrivent les données échangées par l'application.
+ *
+ * Un type aide TypeScript à repérer les erreurs pendant l'écriture du code.
+ * Il ne transforme pas automatiquement les données reçues d'un serveur : les
+ * réponses HTTP doivent donc toujours être vérifiées à l'exécution.
+ */
+
+/** Un objet simple reçu dans une réponse JSON. */
+export interface JsonObject {
+  [key: string]: unknown;
+}
+
+/** Le remplacement d'orientation particulier défini pour certains sites. */
+export interface OrientationOverride {
+  /** Texte court utilisé dans l'interface, par exemple « N/NE ». */
+  label: string;
+  /** Directions centrales des secteurs autorisés, exprimées en degrés. */
+  angles: readonly number[];
+}
+
+/** Un site de décollage retenu après filtrage des données SpotAiR. */
+export interface Spot {
+  nom: string;
+  lat: number;
+  lon: number;
+  /** Distance arrondie en kilomètres depuis Nantes. */
+  km: number;
+  /** Masque binaire des orientations SpotAiR; null signifie inconnu. */
+  orientations: number | null;
+  niveau: string;
+  override: OrientationOverride | null;
+}
+
+/** Une valeur de vent enregistrée pour une heure donnée par Open-Meteo. */
+export interface WindHour {
+  y: number;
+  m: number;
+  d: number;
+  hh: number;
+  min: number;
+  /** Texte horaire d'origine, utile pour le diagnostic. */
+  t: string;
+  v: number;
+  dir: number | null;
+  gust: number | null;
+}
+
+/** Les prévisions d'un site et ses conditions météo actuelles. */
+export interface SpotForecast {
+  nowTime: string | null;
+  currentSpeed: number | null;
+  currentDirection: number | null;
+  currentGust: number | null;
+  hours: WindHour[];
+}
+
+/** Le relevé récent de vent fourni par une balise SpotAiR. */
+export interface BeaconReading {
+  date: number | null;
+  averageSpeed: number | null;
+  direction: number | null;
+  maximumSpeed: number | null;
+}
+
+/** Une journée de prévisions et ses périodes de vol possibles. */
+export interface DayForecast {
+  /** Date civile, indépendante du fuseau horaire de l'appareil. */
+  date: CalendarDate;
+  label: string;
+  hours: WindHour[];
+  /** Chaque période contient au moins deux heures consécutives volables. */
+  windows: WindHour[][];
+}
+
+/** Date/heure civile du fuseau Europe/Paris. */
+export interface CalendarDate {
+  y: number;
+  m: number;
+  d: number;
+  hh?: number;
+  min?: number;
+}
+
+/** Un site avec l'état en direct et ses jours de prévisions. */
+export interface SiteResult {
+  spot: Spot;
+  forecast: SpotForecast;
+  flyable: boolean;
+  reason: string;
+  speed: number | null;
+  direction: number | null;
+  gust: number | null;
+  source: string;
+  /** Nombre d'heures volables durant l'horizon sélectionné. */
+  goodHours: number;
+  days: DayForecast[];
+}
+
+/** L'ensemble des données calculées et prêtes à afficher par Angular. */
+export interface FlightReport {
+  radiusKm: number;
+  daysToShow: number;
+  now: CalendarDate | null;
+  spots: Spot[];
+  results: SiteResult[];
+  errors: string[];
+  isEmpty: boolean;
+}
+
+/** Résultat d'une évaluation selon les règles météo du script Python. */
+export interface FlightEvaluation {
+  flyable: boolean;
+  reason: string;
+}

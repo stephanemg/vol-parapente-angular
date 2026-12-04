@@ -1,0 +1,229 @@
+/* :host désigne l'élément <app-root> que Angular ajoute dans index.html. */
+:host {
+  display: block;
+}
+
+/* La largeur maximale garde les lignes lisibles sur un écran d'ordinateur. */
+main {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 2px;
+  font-size: 21px;
+}
+
+h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+h3 {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Le méta-texte et le statut sont moins proéminents que les données de vol. */
+.meta,
+.status {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Les contrôles de 44 px sont assez grands pour une utilisation tactile. */
+input,
+select,
+button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+input {
+  width: 82px;
+  text-align: center;
+}
+
+button {
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+button:active {
+  opacity: 0.75;
+}
+
+.status {
+  min-height: 19px;
+}
+
+/* Chaque section du rapport est présentée dans une carte. */
+.card {
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--panel);
+}
+
+.site {
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.site:first-of-type {
+  padding-top: 1px;
+  border-top: 0;
+}
+
+.site-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.distance {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 700;
+}
+
+/* Les classes de badge donnent la même couleur au statut direct et aux jours. */
+.badge {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ok {
+  color: var(--green);
+  background: var(--green-bg);
+}
+
+.difficult {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+
+.no {
+  color: var(--red);
+  background: var(--red-bg);
+}
+
+.orientation {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--blue-bg);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.details {
+  margin-top: 5px;
+  font-size: 13.5px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.day {
+  margin-top: 9px;
+}
+
+.day-title {
+  margin: 5px 0 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.window {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 13.5px;
+}
+
+.period {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.warning {
+  color: var(--amber);
+  font-size: 12.5px;
+}
+
+.wind {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.error {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--red);
+  border-radius: 12px;
+  background: var(--red-bg);
+  color: var(--red);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.orientation-row {
+  padding: 5px 0;
+  border-top: 1px dashed var(--border);
+}
