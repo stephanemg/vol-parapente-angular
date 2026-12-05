@@ -38,4 +38,5 @@ jobs:
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist/vol-parapente-angular
+          # Le builder @angular/build place l'application dans un sous-dossier browser/
+          publish_dir: ./dist/vol-parapente-angular/browser
