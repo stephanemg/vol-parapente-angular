@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormField, form, max, min } from '@angular/forms/signals';
 import { DayForecast, FlightReport, SiteResult, Spot } from './vol.models';
 import { VolService } from './vol.service';
 
@@ -12,7 +13,7 @@ import { VolService } from './vol.service';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [],
+  imports: [FormField],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -20,9 +21,19 @@ export class App implements OnInit {
   /** Le service injecté s'occupe des API et des règles de vol. */
   private readonly volService = inject(VolService);
 
-  /** Valeurs initiales reprises de la page HTML et du script Python. */
-  readonly radiusKm = signal(100);
-  readonly daysToShow = signal(3);
+  /** Paramètres de recherche : rayon en km et nombre de jours de prévisions. */
+  readonly searchParams = signal({ radiusKm: 100, daysToShow: 3 });
+
+  /**
+   * Le formulaire applique les règles métier au modèle : le rayon doit rester
+   * entre 20 et 200 km et l'horizon de prévisions entre 1 et 3 jours.
+   */
+  readonly searchForm = form(this.searchParams, (f) => {
+    min(f.radiusKm, 20, { message: 'Rayon minimal : 20 km.' });
+    max(f.radiusKm, 200, { message: 'Rayon maximal : 200 km.' });
+    min(f.daysToShow, 1, { message: 'Choisissez un horizon de 1 à 3 jours.' });
+    max(f.daysToShow, 3, { message: 'Choisissez un horizon de 1 à 3 jours.' });
+  });
 
   /** États d'interface observables dans le modèle HTML Angular. */
   readonly report = signal<FlightReport | null>(null);
@@ -38,21 +49,12 @@ export class App implements OnInit {
     void this.refresh();
   }
 
-  /** Lit le rayon saisi sans laisser le type DOM entrer dans le calcul métier. */
-  onRadiusInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const value = Number(input.value);
-    if (Number.isFinite(value)) {
-      this.radiusKm.set(value);
-    }
-  }
-
   /** Met à jour l'horizon de prévisions sélectionné. */
   onDaysChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     const value = Number(select.value);
     if (Number.isInteger(value)) {
-      this.daysToShow.set(value);
+      this.searchParams.update((params) => ({ ...params, daysToShow: value }));
     }
   }
 
@@ -61,15 +63,13 @@ export class App implements OnInit {
    * Les erreurs de saisie et de réseau sont présentées dans la page.
    */
   async refresh(): Promise<void> {
-    const radius = this.radiusKm();
-    const days = this.daysToShow();
+    const { radiusKm: radius, daysToShow: days } = this.searchParams();
 
-    if (!Number.isFinite(radius) || radius < 20 || radius > 200) {
-      this.errorMessage.set('Le rayon doit être compris entre 20 et 200 km.');
-      return;
-    }
-    if (!Number.isInteger(days) || days < 1 || days > 3) {
-      this.errorMessage.set('Choisissez un horizon de 1 à 3 jours.');
+    // Les règles de validation sont portées par le formulaire : en cas d'échec,
+    // on marque les champs comme touchés pour révéler leur message d'erreur.
+    if (this.searchForm().invalid()) {
+      this.searchForm.radiusKm().markAsTouched();
+      this.searchForm.daysToShow().markAsTouched();
       return;
     }
 

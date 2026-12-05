@@ -16,31 +16,34 @@
       <p class="meta">Prévisions de vent — relief uniquement</p>
     }
 
-    <!-- Les événements input et change mettent à jour les signaux du composant. -->
+    <!-- Le rayon est synchronisé par la directive formField ; les règles du formulaire gèrent min/max. -->
     <div class="controls">
       <label>
         Rayon
         <input
           id="radius"
           type="number"
-          min="20"
-          max="200"
           step="10"
           inputmode="decimal"
-          [value]="radiusKm()"
-          (input)="onRadiusInput($event)"
+          [formField]="searchForm.radiusKm"
         />
         km
       </label>
+      @if (searchForm.radiusKm().touched() && searchForm.radiusKm().invalid()) {
+        <span class="field-error">{{ searchForm.radiusKm().errors()[0]?.message }}</span>
+      }
 
       <label>
         Prévisions
-        <select id="days" [value]="daysToShow()" (change)="onDaysChange($event)">
+        <select id="days" [value]="searchParams().daysToShow" (change)="onDaysChange($event)">
           <option value="1">1 jour</option>
           <option value="2">2 jours</option>
           <option value="3">3 jours</option>
         </select>
       </label>
+      @if (searchForm.daysToShow().touched() && searchForm.daysToShow().invalid()) {
+        <span class="field-error">{{ searchForm.daysToShow().errors()[0]?.message }}</span>
+      }
 
       <!-- Le bouton est désactivé pendant les appels réseau pour éviter les doublons. -->
       <button id="refresh" type="button" [disabled]="isLoading()" (click)="refresh()">

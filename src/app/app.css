@@ -49,6 +49,12 @@ h3 {
   font-size: 14px;
 }
 
+/* Message d'erreur de champ, affiché près du contrôle quand il est invalide. */
+.field-error {
+  color: var(--red);
+  font-size: 13px;
+}
+
 /* Les contrôles de 44 px sont assez grands pour une utilisation tactile. */
 input,
 select,
