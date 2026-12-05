@@ -1,0 +1,41 @@
+# Déploiement automatique sur GitHub Pages à chaque push sur `main`.
+# Le site est servi depuis https://stephanemg.github.io/vol-parapente-angular/,
+# d'où le --base-href (chemin du projet) passé au build.
+name: Déploiement GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # requis pour publier le build sur la branche gh-pages
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du dépôt 📥
+        uses: actions/checkout@v4
+
+      - name: Installation de Node.js ⚙️
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm # package-lock.json présent à la racine
+
+      - name: Installation des dépendances 📦
+        run: npm ci
+
+      - name: Build de production (base-href GitHub Pages) 🔨
+        run: npm run build -- --base-href /vol-parapente-angular/
+
+      - name: Publication sur la branche gh-pages 🚀
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist/vol-parapente-angular
