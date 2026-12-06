@@ -307,6 +307,11 @@ export class App implements OnInit, OnDestroy {
     return this.volService.formatCurrentTime(date);
   }
 
+  /** Année courante, affichée dans le copyright du pied de page. */
+  year(): number {
+    return new Date().getFullYear();
+  }
+
   /** Formate les statistiques horaires d'une journée ou d'une fenêtre. */
   formatForecastWind(day: DayForecast): string {
     return this.volService.formatForecastWind(day.hours);
