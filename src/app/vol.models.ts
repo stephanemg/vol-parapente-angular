@@ -15,7 +15,7 @@ export interface JsonObject {
 export interface OrientationOverride {
   /** Texte court utilisé dans l'interface, par exemple « N/NE ». */
   label: string;
-  /** Directions centrales des secteurs autorisés, exprimées en degrés. */
+  /** Bornes horaires (début et fin, en sens horaire) du secteur de vent favorable, en degrés. */
   angles: readonly number[];
 }
 

@@ -203,7 +203,7 @@
       <!-- Cette liste reprend l'ordre SpotAiR par distance depuis Nantes. -->
       <section class="card">
         <h2>ORIENTATIONS FAVORABLES — SpotAiR</h2>
-        <p class="muted">Marge de 22.5° uniquement au-delà des orientations affichées.</p>
+        <p class="muted">Marge tolérée : 10° de part et d'autre des orientations idéales (« orientation limite »).</p>
 
         @for (spot of data.spots; track spot.nom + spot.km) {
           <div class="site-title orientation-row">
@@ -220,7 +220,8 @@
         <p class="footer">
           Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
           : vent 10-30 km/h (25-30 difficiles), rafales <= 30 km/h, écart <= 10 km/h et direction
-          favorable. Extension de 22.5° au-delà des secteurs avec avertissement. Rafales inconnues :
+          favorable ; marge tolérée de 10° de part et d'autre des secteurs avec avertissement, non
+          volable au-delà. Rafales inconnues :
           non évalué. Sites treuil exclus.
         </p>
       </section>

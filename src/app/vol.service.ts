@@ -29,7 +29,8 @@ export class VolService {
   private readonly windMaximum = 30;
   private readonly gustMaximum = 30;
   private readonly gustSpreadMaximum = 10;
-  private readonly orientationMargin = 22.5;
+  /** Marge tolérée en degrés de part et d'autre des orientations idéales (« orientation limite »). */
+  private readonly orientationMargin = 10;
   private readonly beaconMaximumDistanceKm = 8;
   private readonly beaconFreshnessSeconds = 3600;
 
@@ -60,7 +61,7 @@ export class VolService {
   };
 
   /**
-   * Récupère les sites, balises et prévisions, puis applique les règles Python.
+   * Récupère les sites, balises et prévisions
    *
    * Le rayon est la distance maximale depuis Nantes. Les prévisions affichées
    * commencent demain et couvrent le nombre de jours choisi dans l'interface.
@@ -290,17 +291,14 @@ export class VolService {
     spot: Spot & { gust: number | null },
   ): FlightEvaluation {
     let orientationInMargin = false;
-
-    if (direction !== null) {
-      if (spot.override) {
-        if (!this.directionInOverride(direction, spot.override.angles)) {
-          if (!this.directionInOverride(direction, spot.override.angles, this.orientationMargin)) {
-            return { flyable: false, reason: 'mal orienté' };
-          }
-          orientationInMargin = true;
+    const sectors = this.orientationSectors(spot);
+    if (direction !== null && sectors.length > 0) {
+      // Hors du secteur idéal : toléré uniquement dans la marge, sinon non volable.
+      if (!this.directionInSectors(direction, sectors)) {
+        if (!this.directionInSectors(direction, sectors, this.orientationMargin)) {
+          return { flyable: false, reason: 'mal orienté' };
         }
-      } else if (spot.orientations && !this.directionIsGood(direction, spot.orientations)) {
-        return { flyable: false, reason: 'mal orienté' };
+        orientationInMargin = true;
       }
     }
 
@@ -337,7 +335,7 @@ export class VolService {
           `+${this.formatNumber(spot.gust - speed)} km/h sur le vent moyen)`,
       };
     }
-    if (!spot.orientations && !spot.override) {
+    if (sectors.length === 0) {
       return { flyable: false, reason: 'orientations non renseignées' };
     }
     if (direction === null) {
@@ -1032,41 +1030,93 @@ export class VolService {
     };
   }
 
-  /** Indique si une direction se trouve dans un ou plusieurs secteurs spéciaux. */
-  private directionInOverride(direction: number, angles: readonly number[], margin = 0): boolean {
-    const normalized = this.mod(direction, 360);
-    return angles.some((angle) => {
-      const start = this.mod(angle - 22.5 - margin, 360);
-      const end = this.mod(angle + 22.5 + margin, 360);
-      return start <= end
-        ? normalized >= start && normalized <= end
-        : normalized >= start || normalized <= end;
+  /** Renvoie les secteurs horaires idéaux [début°, fin°] d'un site (fin peut dépasser 360). */
+  private orientationSectors(spot: Spot): Array<readonly [number, number]> {
+    if (spot.override !== null) {
+      const angles = spot.override.angles;
+      if (angles.length === 0) {
+        return [];
+      }
+      // Les angles de l'override sont les bornes du secteur favorable.
+      const start = this.mod(angles[0] ?? 0, 360);
+      let end = this.mod(angles[angles.length - 1] ?? 0, 360);
+      if (end < start) {
+        end += 360;
+      }
+      return [[start, end]];
+    }
+
+    const mask = spot.orientations ?? 0;
+    if (mask === 0) {
+      return [];
+    }
+    return this.maskOrientationSectors(mask);
+  }
+
+  /** Décompose le masque SpotAiR en secteurs entre la première et la dernière direction favorables. */
+  private maskOrientationSectors(orientations: number): Array<readonly [number, number]> {
+    const isSet = (index: number): boolean => ((orientations >> index) & 1) !== 0;
+
+    // Cas particulier : toutes les directions sont favorables.
+    if (this.directions.every((_, index) => isSet(index))) {
+      return [[0, 360]];
+    }
+
+    const sectors: Array<readonly [number, number]> = [];
+    for (let index = 0; index < this.directions.length; index += 1) {
+      const previous = (index + this.directions.length - 1) % this.directions.length;
+      if (!isSet(index) || isSet(previous)) {
+        continue; // pas un début de secteur favorable
+      }
+
+      // Compte les directions favorables consécutives, en sens horaire.
+      let length = 0;
+      for (let step = 0; ; step += 1) {
+        if (!isSet((index + step) % this.directions.length)) {
+          break;
+        }
+        length += 1;
+      }
+
+      // Le secteur englobe ±10° autour de la première et de la dernière direction favorable.
+      let start = index * 45 - 10;
+      let end = index * 45 + (length - 1) * 45 + 10;
+      if (start < 0) {
+        // Secteur traversant le zéro : on garde start/fin dans l'ordre croissant.
+        start += 360;
+        end += 360;
+      }
+      sectors.push([start, end]);
+    }
+    return sectors;
+  }
+
+  /** Vérifie si la direction est dans un secteur, éventuellement avec une marge tolérée. */
+  private directionInSectors(
+    direction: number,
+    sectors: Array<readonly [number, number]>,
+    margin = 0,
+  ): boolean {
+    return sectors.some(([start, end]) => {
+      const width = end - start; // de 0 (direction unique) à 360°
+      if (width >= 360) {
+        return true;
+      }
+      const relative = this.mod(direction - start, 360); // [0, 360)
+      return relative <= width + margin || (margin > 0 && relative >= 360 - margin);
     });
   }
 
-  /** Normalise une différence angulaire dans l'intervalle [-180°, 180°). */
-  private wrap180(angle: number): number {
-    return this.mod(angle + 180, 360) - 180;
-  }
-
-  /** Vérifie si la direction du vent appartient au masque SpotAiR. */
-  private directionIsGood(direction: number, orientations: number): boolean {
-    return this.directions.some(
-      (_, index) =>
-        (orientations & (1 << index)) !== 0 &&
-        Math.abs(this.wrap180(direction - index * 45)) <= 22.5,
-    );
-  }
-
-  /** Repère une orientation dépassant le secteur strict mais restant tolérée. */
+  /** Indique si le vent est dans la marge au-delà des orientations idéales. */
   private orientationExceedsSector(direction: number | null, spot: Spot): boolean {
-    if (direction === null || spot.override === null) {
+    if (direction === null) {
       return false;
     }
-    return (
-      !this.directionInOverride(direction, spot.override.angles) &&
-      this.directionInOverride(direction, spot.override.angles, this.orientationMargin)
-    );
+    const sectors = this.orientationSectors(spot);
+    if (sectors.length === 0) {
+      return false;
+    }
+    return !this.directionInSectors(direction, sectors) && this.directionInSectors(direction, sectors, this.orientationMargin);
   }
 
   /** Regroupe des directions en une moyenne circulaire (0° = 360°). */
