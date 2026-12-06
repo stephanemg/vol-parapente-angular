@@ -220,7 +220,22 @@ export class VolService {
       return [];
     }
 
-    const cities: ReferenceCity[] = [];
+    // Nominatim renvoie parfois plusieurs entrées pour une même ville (nœud de la
+    // ville, limite administrative du même nom…). On ne garde que des villes
+    // distinctes : on écarte d'abord les entités non urbaines quand une vraie
+    // ville existe, puis on supprime doublons et étiquettes identiques.
+    type Candidate = {
+      label: string;
+      lat: number;
+      lon: number;
+      name: string;
+      county: string | null;
+      state: string | null;
+      country: string | null;
+      settlement: boolean;
+    };
+
+    const candidates: Candidate[] = [];
     for (const entry of raw) {
       if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
         continue;
@@ -236,11 +251,70 @@ export class VolService {
 
       // « Paris » devient « Paris, France » pour distinguer les homonymes.
       const addressRaw = item['address'];
-      const country =
+      const address: JsonObject =
         typeof addressRaw === 'object' && addressRaw !== null
-          ? this.textProperty(this.asObject(addressRaw, 'adresse Nominatim'), 'country')
-          : null;
-      cities.push({ label: country ? `${name}, ${country}` : name, lat: latitude, lon: longitude });
+          ? this.asObject(addressRaw, 'adresse Nominatim')
+          : {};
+      // En France le département arrive sous « county », la région sous « state ».
+      const country = this.textProperty(address, 'country');
+      const county = this.textProperty(address, 'county');
+      const state = this.textProperty(address, 'state');
+      // Le département et la région distinguent mieux les homonymes que le pays :
+      // on évite deux « Angers, France » indiscernables. Quand ils manquent, on
+      // retombe sur l'ancien libellé « Ville, Pays ».
+      const administrativeParts: string[] = [];
+      for (const part of [county, state]) {
+        if (!part || part === name || administrativeParts.includes(part)) continue;
+        administrativeParts.push(part);
+      }
+      const label =
+        administrativeParts.length > 0
+          ? `${name}, ${administrativeParts.join(', ')}`
+          : country
+            ? `${name}, ${country}`
+            : name;
+
+      // Un lieu habité se reconnaît à son nom présent sous city/town/village.
+      const settlement = Boolean(
+        this.textProperty(address, 'city') ||
+        this.textProperty(address, 'town') ||
+        this.textProperty(address, 'village'),
+      );
+      candidates.push({
+        label,
+        lat: latitude,
+        lon: longitude,
+        name,
+        county,
+        state,
+        country,
+        settlement,
+      });
+    }
+
+    // Si Nominatim a trouvé au moins une vraie ville, les entrées non urbaines
+    // (arrondissements, zones…) ne font que brouiller la liste.
+    const settlements = candidates.filter((candidate) => candidate.settlement);
+    const chosen = settlements.length > 0 ? settlements : candidates;
+
+    const cities: ReferenceCity[] = [];
+    const seenKeys = new Set<string>();
+    const seenLabels = new Set<string>();
+    for (const candidate of chosen) {
+      // Doublon : même nom avec les mêmes informations administratives.
+      const key = [candidate.name, candidate.county, candidate.state, candidate.country]
+        .map((part) => part?.toLowerCase() ?? '')
+        .join('|');
+      if (seenKeys.has(key)) {
+        continue;
+      }
+      seenKeys.add(key);
+      // Sécurité ultime : ne jamais afficher deux lignes identiques.
+      if (seenLabels.has(candidate.label)) {
+        continue;
+      }
+      seenLabels.add(candidate.label);
+      cities.push({ label: candidate.label, lat: candidate.lat, lon: candidate.lon });
     }
 
     return cities;
@@ -623,7 +697,11 @@ export class VolService {
    * les sites connus restent affichés depuis la dernière réception correcte.
    * Les prévisions Open-Meteo ne passent jamais par ce cache.
    */
-  private async fetchWithCache<T>(cacheKey: string, label: string, live: () => Promise<T>): Promise<T> {
+  private async fetchWithCache<T>(
+    cacheKey: string,
+    label: string,
+    live: () => Promise<T>,
+  ): Promise<T> {
     try {
       const value = await live();
       await this.spotAirCache.write(cacheKey, value);
@@ -631,7 +709,10 @@ export class VolService {
     } catch (error) {
       const cached = await this.spotAirCache.read<T>(cacheKey);
       if (cached !== null) {
-        const date = new Date(cached.savedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+        const date = new Date(cached.savedAt).toLocaleDateString('fr-FR', {
+          day: '2-digit',
+          month: '2-digit',
+        });
         const notice = `Site SpotAiR injoignable : repli sur le cache local pour ${label} (dernière réception le ${date}).`;
         if (!this.cacheNotices.includes(notice)) {
           this.cacheNotices.push(notice);
@@ -644,7 +725,9 @@ export class VolService {
 
   /** Récupère les clés publiques SpotAiR, mises à jour à chaque lancement. */
   private async getSpotAirKeys(): Promise<{ spots: string; balises: string }> {
-    const source = await this.fetchWithCache('spotair/keys', 'les clés publiques', () => this.request(this.bootDataUrl));
+    const source = await this.fetchWithCache('spotair/keys', 'les clés publiques', () =>
+      this.request(this.bootDataUrl),
+    );
     const match = /apiKeys\s*=\s*(\{.*?\})/s.exec(source);
 
     if (!match) {
@@ -725,7 +808,11 @@ export class VolService {
   }
 
   /** Retourne tous les spots parapente acceptés dans le rayon demandé. */
-  private async getSpots(key: string, referenceCity: ReferenceCity, radiusKm: number): Promise<Spot[]> {
+  private async getSpots(
+    key: string,
+    referenceCity: ReferenceCity,
+    radiusKm: number,
+  ): Promise<Spot[]> {
     const bounds = this.boxAround(referenceCity.lat, referenceCity.lon, radiusKm);
     const payload = new URLSearchParams({
       sud: String(bounds['sud']),
@@ -738,8 +825,7 @@ export class VolService {
     const raw = await this.fetchWithCache(
       `spotair/spots/${referenceCity.lat}|${referenceCity.lon}|r${radiusKm}`,
       'la liste des sites',
-      () =>
-      this.spotAirPost('/spots/spots-get.php', payload, key),
+      () => this.spotAirPost('/spots/spots-get.php', payload, key),
     );
 
     if (!Array.isArray(raw)) {
@@ -902,7 +988,11 @@ export class VolService {
   }
 
   /** Construit la liste des balises météo dans la zone demandée. */
-  private async getBeacons(key: string, referenceCity: ReferenceCity, radiusKm: number): Promise<Beacon[]> {
+  private async getBeacons(
+    key: string,
+    referenceCity: ReferenceCity,
+    radiusKm: number,
+  ): Promise<Beacon[]> {
     const bounds = this.boxAround(referenceCity.lat, referenceCity.lon, radiusKm);
     const payload = new URLSearchParams({
       sud: String(bounds['sud']),
@@ -914,8 +1004,7 @@ export class VolService {
     const raw = await this.fetchWithCache(
       `spotair/beacons/${referenceCity.lat}|${referenceCity.lon}|r${radiusKm}`,
       'les balises météo',
-      () =>
-      this.spotAirPost('/balises/releves-get.php', payload, key),
+      () => this.spotAirPost('/balises/releves-get.php', payload, key),
     );
 
     if (!Array.isArray(raw)) {
@@ -1288,7 +1377,10 @@ export class VolService {
     if (sectors.length === 0) {
       return false;
     }
-    return !this.directionInSectors(direction, sectors) && this.directionInSectors(direction, sectors, this.orientationMargin);
+    return (
+      !this.directionInSectors(direction, sectors) &&
+      this.directionInSectors(direction, sectors, this.orientationMargin)
+    );
   }
 
   /** Regroupe des directions en une moyenne circulaire (0° = 360°). */

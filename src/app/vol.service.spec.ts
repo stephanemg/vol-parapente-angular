@@ -319,7 +319,12 @@ describe('VolService — page publique SpotAiR des sites', () => {
 
   /** Vent constant et volable : 15 km/h de nord, rafales 20. */
   const openMeteoResponse = JSON.stringify({
-    current: { time: '2026-07-15T10:30', wind_speed_10m: 15, wind_direction_10m: 0, wind_gusts_10m: 20 },
+    current: {
+      time: '2026-07-15T10:30',
+      wind_speed_10m: 15,
+      wind_direction_10m: 0,
+      wind_gusts_10m: 20,
+    },
     hourly: {
       time: ['2026-07-15T10:00', '2026-07-15T11:00'],
       wind_speed_10m: [15, 15],
@@ -352,7 +357,7 @@ describe('VolService — page publique SpotAiR des sites', () => {
     vi.unstubAllGlobals();
   });
 
-  it('construit l\'URL publique du site depuis son id SpotAiR', async () => {
+  it("construit l'URL publique du site depuis son id SpotAiR", async () => {
     stubNetwork(42834);
 
     const report = await service.loadReport(150, 3);
@@ -365,7 +370,7 @@ describe('VolService — page publique SpotAiR des sites', () => {
     expect(result?.spot.url).toBe(spotairUrl);
   });
 
-  it('laisse l\'URL à null quand le site n\'expose pas d\'id', async () => {
+  it("laisse l'URL à null quand le site n'expose pas d'id", async () => {
     stubNetwork(null);
 
     const report = await service.loadReport(150, 3);
@@ -399,13 +404,10 @@ describe('VolService — ville de référence', () => {
 
   it('transforme la réponse Nominatim en villes distinguées par pays', async () => {
     let requestedUrl = '';
-    vi.stubGlobal(
-      'fetch',
-      (input: unknown) => {
-        requestedUrl = String(input);
-        return Promise.resolve({ ok: true, text: () => Promise.resolve(nominatimResponse) });
-      },
-    );
+    vi.stubGlobal('fetch', (input: unknown) => {
+      requestedUrl = String(input);
+      return Promise.resolve({ ok: true, text: () => Promise.resolve(nominatimResponse) });
+    });
 
     const cities = await new VolService(new SpotsCacheService()).searchCities('toulouse');
 
@@ -419,15 +421,116 @@ describe('VolService — ville de référence', () => {
     expect(cities[0].lon).toBeCloseTo(1.4439389);
   });
 
+  it('supprime le doublon d’une même ville (nœud et limite administrative)', async () => {
+    // Cas réel : Nominatim renvoie la ville ET une entité du même nom
+    // (arrondissement, zone…) avec des coordonnées légèrement différentes.
+    const angers = JSON.stringify([
+      {
+        name: 'Angers',
+        lat: '47.4641058',
+        lon: '-0.4539215',
+        address: {
+          city: 'Angers',
+          county: 'Maine-et-Loire',
+          state: 'Pays de la Loire',
+          country: 'France',
+        },
+      },
+      // Entité non urbaine : son nom ne figure pas sous city/town/village.
+      {
+        name: 'Angers',
+        lat: '47.5012341',
+        lon: '-0.3891012',
+        address: {
+          county: 'Maine-et-Loire',
+          state: 'Pays de la Loire',
+          country: 'France',
+        },
+      },
+    ]);
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve(angers) }),
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('angers');
+
+    expect(cities.map((city) => city.label)).toEqual(['Angers, Maine-et-Loire, Pays de la Loire']);
+    // C'est le nœud de la ville (premier résultat) qui est conservé.
+    expect(cities[0].lat).toBeCloseTo(47.4641058);
+  });
+
+  it('supprime les doublons même quand deux entrées se présentent comme des villes', async () => {
+    // Deux entrées identiques par leur nom et leurs informations administratives,
+    // mais avec des coordonnées légèrement différentes : une seule ligne reste.
+    const angers = JSON.stringify([
+      {
+        name: 'Angers',
+        lat: '47.4641058',
+        lon: '-0.4539215',
+        address: { city: 'Angers', county: 'Maine-et-Loire', country: 'France' },
+      },
+      {
+        name: 'Angers',
+        lat: '47.4647780',
+        lon: '-0.4532190',
+        address: { city: 'Angers', county: 'Maine-et-Loire', country: 'France' },
+      },
+    ]);
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve(angers) }),
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('angers');
+
+    expect(cities.map((city) => city.label)).toEqual(['Angers, Maine-et-Loire']);
+  });
+
+  it('conserve deux homonymes situés dans des départements différents', async () => {
+    const homonyms = JSON.stringify([
+      {
+        name: 'Angers',
+        lat: '47.4641058',
+        lon: '-0.4539215',
+        address: { city: 'Angers', county: 'Maine-et-Loire', country: 'France' },
+      },
+      {
+        name: 'Angers',
+        lat: '48.8234109',
+        lon: '2.1612354',
+        address: { city: 'Angers', county: 'Hauts-de-Seine', country: 'France' },
+      },
+    ]);
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve(homonyms) }),
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('angers');
+
+    expect(cities.map((city) => city.label)).toEqual([
+      'Angers, Maine-et-Loire',
+      'Angers, Hauts-de-Seine',
+    ]);
+  });
+
+  it('conserve le nom seul quand aucune information administrative n’est renvoyée', async () => {
+    const withoutDepartment = JSON.stringify([
+      { name: 'Springfield', lat: '39.7817', lon: '-89.6501', address: {} },
+    ]);
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve(withoutDepartment) }),
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('springfield');
+
+    expect(cities.map((city) => city.label)).toEqual(['Springfield']);
+  });
+
   it('ne lance aucune recherche pour moins de trois caractères', async () => {
     let calls = 0;
-    vi.stubGlobal(
-      'fetch',
-      (input: unknown) => {
-        calls += 1;
-        return Promise.resolve({ ok: true, text: () => Promise.resolve('[]') });
-      },
-    );
+    vi.stubGlobal('fetch', (input: unknown) => {
+      calls += 1;
+      return Promise.resolve({ ok: true, text: () => Promise.resolve('[]') });
+    });
 
     const cities = await new VolService(new SpotsCacheService()).searchCities('to');
 
@@ -436,10 +539,8 @@ describe('VolService — ville de référence', () => {
   });
 
   it('retourne une liste vide quand Nominatim ne renvoie pas un tableau', async () => {
-    vi.stubGlobal(
-      'fetch',
-      (input: unknown) =>
-        Promise.resolve({ ok: true, text: () => Promise.resolve('{"error":"rate limit"}') }),
+    vi.stubGlobal('fetch', (input: unknown) =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve('{"error":"rate limit"}') }),
     );
 
     const cities = await new VolService(new SpotsCacheService()).searchCities('toulouse');
@@ -486,23 +587,20 @@ describe('VolService — ville de référence', () => {
 
     // Les bornes de la boîte SpotAiR voyagent dans le corps POST, pas dans l'URL.
     const spotairBodies: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      (input: unknown, init?: { body?: string }) => {
-        const url = String(input);
-        if (url.includes('bootdata')) {
-          return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdata) });
-        }
-        if (url.includes('spots-get')) {
-          spotairBodies.push(init?.body ?? '');
-          return Promise.resolve({ ok: true, text: () => Promise.resolve(spotEnvelope) });
-        }
-        if (url.includes('releves-get')) {
-          return Promise.resolve({ ok: true, text: () => Promise.resolve(emptyEnvelope) });
-        }
-        return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteo) });
-      },
-    );
+    vi.stubGlobal('fetch', (input: unknown, init?: { body?: string }) => {
+      const url = String(input);
+      if (url.includes('bootdata')) {
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdata) });
+      }
+      if (url.includes('spots-get')) {
+        spotairBodies.push(init?.body ?? '');
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(spotEnvelope) });
+      }
+      if (url.includes('releves-get')) {
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(emptyEnvelope) });
+      }
+      return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteo) });
+    });
 
     const service = new VolService(new SpotsCacheService());
 
@@ -524,4 +622,3 @@ describe('VolService — ville de référence', () => {
     expect(spotairBodies.some((body) => body.includes('nord=48.'))).toBe(true);
   });
 });
-
