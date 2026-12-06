@@ -33,6 +33,51 @@ h3 {
   font-size: 13px;
 }
 
+/* Le champ « Ville » se démarque des contrôles numériques de 82 px. */
+.city-search {
+  position: relative;
+}
+
+.city-search input {
+  width: 172px;
+  text-align: left;
+}
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 260px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+}
+
+.suggestions li + li {
+  margin-top: 2px;
+}
+
+.suggestions button {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-weight: 500;
+}
+
+.suggestions button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -98,6 +143,13 @@ button:active {
   border: 1px solid var(--border);
   border-radius: 15px;
   background: var(--panel);
+  transition: opacity 0.25s ease;
+}
+
+/* Pendant le rafraîchissement, les cartes s'estompent pour signaler la mise à jour. */
+.is-loading .card {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .site {
@@ -279,5 +331,9 @@ a.name {
     animation: none;
     width: 100%;
     opacity: 0.5;
+  }
+
+  .card {
+    transition: none;
   }
 }

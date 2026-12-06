@@ -19,12 +19,20 @@ export interface OrientationOverride {
   angles: readonly number[];
 }
 
+/** Une ville de référence pour centrer la recherche : Nantes par défaut, modifiable. */
+export interface ReferenceCity {
+  /** Nom affiché dans l'interface et comparé à la saisie, par exemple « Nantes ». */
+  label: string;
+  lat: number;
+  lon: number;
+}
+
 /** Un site de décollage retenu après filtrage des données SpotAiR. */
 export interface Spot {
   nom: string;
   lat: number;
   lon: number;
-  /** Distance arrondie en kilomètres depuis Nantes. */
+  /** Distance arrondie en kilomètres depuis la ville de référence choisie. */
   km: number;
   /** Lien vers la page SpotAiR du site (https://www.spotair.mobi/spot/<id>) ; null si inconnue. */
   url: string | null;

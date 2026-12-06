@@ -1,16 +1,20 @@
 <!-- Le composant racine contient l'en-tête, les réglages et le rapport météo. -->
-<main>
+<main [class.is-loading]="isLoading()" [attr.aria-busy]="isLoading() ? 'true' : null">
   <header>
-    <h1>Vols parapente — Nantes</h1>
+    <h1>Vols parapente — {{ referenceCity().label }}</h1>
 
     <!-- Le texte sous le titre donne l'heure et la zone de recherche actives. -->
     @if (report(); as currentReport) {
       @if (currentReport.now; as now) {
         <p class="meta">
-          {{ formatCurrentTime(now) }} · rayon {{ currentReport.radiusKm }} km · relief uniquement
+          {{ formatCurrentTime(now) }} · ville {{ referenceCity().label }} · rayon
+          {{ currentReport.radiusKm }} km · relief uniquement
         </p>
       } @else {
-        <p class="meta">Rayon {{ currentReport.radiusKm }} km · relief uniquement</p>
+        <p class="meta">
+          Ville {{ referenceCity().label }} · rayon {{ currentReport.radiusKm }} km · relief
+          uniquement
+        </p>
       }
     } @else {
       <p class="meta">Prévisions de vent — relief uniquement</p>
@@ -44,6 +48,34 @@
       @if (searchForm.daysToShow().touched() && searchForm.daysToShow().invalid()) {
         <span class="field-error">{{ searchForm.daysToShow().errors()[0]?.message }}</span>
       }
+
+      <!-- La ville déplace le centre de recherche ; les suggestions viennent de Nominatim. -->
+      <div class="city-search">
+        <label>
+          Ville
+          <input
+            id="city"
+            type="text"
+            autocomplete="off"
+            [value]="referenceCity().label"
+            (input)="onCitySearch($event)"
+          />
+        </label>
+        @if (isSearchingCities()) {
+          <span class="muted">recherche…</span>
+        }
+        @if (citySuggestions().length > 0) {
+          <ul class="suggestions" role="listbox" aria-label="Villes proposées">
+            @for (suggestion of citySuggestions(); track suggestion.label) {
+              <li>
+                <button type="button" [disabled]="isLoading()" (click)="selectCity(suggestion)">
+                  {{ suggestion.label }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
 
       <!-- Le bouton est désactivé pendant les appels réseau pour éviter les doublons. -->
       <button id="refresh" type="button" [disabled]="isLoading()" (click)="refresh()">
@@ -220,7 +252,7 @@
         }
       </section>
 
-      <!-- Cette liste reprend l'ordre SpotAiR par distance depuis Nantes. -->
+      <!-- Cette liste reprend l'ordre SpotAiR par distance depuis la ville de référence. -->
       <section class="card">
         <h2>ORIENTATIONS FAVORABLES — SpotAiR</h2>
         <p class="muted">
@@ -248,7 +280,8 @@
           Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
           : vent 10-30 km/h (25-30 difficiles), rafales <= 30 km/h, écart <= 10 km/h et direction
           favorable ; marge tolérée de 10° de part et d'autre des secteurs avec avertissement, non
-          volable au-delà. Rafales inconnues : non évalué. Sites treuil exclus.
+          volable au-delà. Recherche centrée sur la ville indiquée (Nantes par défaut).
+          Rafales inconnues : non évalué. Sites treuil exclus.
         </p>
       </section>
     }

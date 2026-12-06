@@ -9,6 +9,7 @@ import {
   FlightReport,
   JsonObject,
   OrientationOverride,
+  ReferenceCity,
   SiteResult,
   Spot,
   SpotForecast,
@@ -30,7 +31,8 @@ export class VolService {
   /** Notices « repli sur le cache » accumulées pendant la construction d'un rapport. */
   private cacheNotices: string[] = [];
   // Les constantes reprennent les réglages et limites de vol du script Python.
-  private readonly nantes = { lat: 47.218, lon: -1.554 };
+  /** Ville de référence par défaut : Nantes (remplaçable dans l'interface). */
+  readonly defaultCity: ReferenceCity = { label: 'Nantes', lat: 47.218, lon: -1.554 };
   private readonly windMinimum = 10;
   private readonly windDifficult = 25;
   private readonly windMaximum = 30;
@@ -48,6 +50,8 @@ export class VolService {
   private readonly spotPagePrefix = `${this.spotAirHost}/spot/`;
   private readonly dataHost = 'https://data.spotair.mobi';
   private readonly openMeteoUrl = 'https://api.open-meteo.com/v1/forecast';
+  /** Recherche de villes Nominatim (OpenStreetMap) pour la ville de référence. */
+  private readonly nominatimUrl = 'https://nominatim.openstreetmap.org/search';
 
   // SpotAiR utilise les bits de type pour indiquer les pratiques.
   private readonly paraglidingType = 1;
@@ -70,18 +74,23 @@ export class VolService {
   };
 
   /**
-   * Récupère les sites, balises et prévisions
+   * Récupère les sites, balises et prévisions.
    *
-   * Le rayon est la distance maximale depuis Nantes. Les prévisions affichées
-   * commencent demain et couvrent le nombre de jours choisi dans l'interface.
+   * Le rayon est la distance maximale depuis la ville de référence choisie.
+   * Les prévisions affichées commencent demain et couvrent le nombre de jours
+   * choisi dans l'interface.
    */
-  async loadReport(radiusKm: number, daysToShow: number): Promise<FlightReport> {
+  async loadReport(
+    radiusKm: number,
+    daysToShow: number,
+    referenceCity: ReferenceCity = this.defaultCity,
+  ): Promise<FlightReport> {
     // Un rapport ne réutilise jamais les notices d'un rapport précédent.
     this.cacheNotices = [];
 
     const keys = await this.getSpotAirKeys();
-    const spots = await this.getSpots(keys.spots, radiusKm);
-    const beacons = await this.getBeacons(keys.balises, radiusKm + 10);
+    const spots = await this.getSpots(keys.spots, referenceCity, radiusKm);
+    const beacons = await this.getBeacons(keys.balises, referenceCity, radiusKm + 10);
 
     if (spots.length === 0) {
       return {
@@ -178,6 +187,63 @@ export class VolService {
       errors,
       isEmpty: false,
     };
+  }
+
+  /**
+   * Recherche des villes via Nominatim pour changer la ville de référence.
+   *
+   * La réponse est volontairement courte (cinq résultats) : le service public
+   * Nominatim demande une utilisation raisonnable depuis un navigateur.
+   */
+  async searchCities(query: string): Promise<ReferenceCity[]> {
+    const trimmed = query.trim();
+    if (trimmed.length < 3) {
+      return [];
+    }
+
+    const url = `${this.nominatimUrl}?format=jsonv2&limit=5&accept-language=fr&q=${encodeURIComponent(trimmed)}`;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await this.request(url));
+    } catch (error: unknown) {
+      if (error instanceof SyntaxError) {
+        throw new Error('recherche de villes impossible : réponse Nominatim non JSON');
+      }
+      // L'échec réseau conserve le message des trois tentatives de request().
+      if (error instanceof Error && error.message.startsWith('échec HTTP')) {
+        throw new Error(`recherche de villes impossible : ${this.errorMessage(error)}`);
+      }
+      throw error;
+    }
+
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+
+    const cities: ReferenceCity[] = [];
+    for (const entry of raw) {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+        continue;
+      }
+      const item = this.asObject(entry, 'ville Nominatim');
+      const name = this.textProperty(item, 'name') ?? '';
+      // Nominatim renvoie les coordonnées en texte, jamais en nombre.
+      const latitude = Number(this.textProperty(item, 'lat'));
+      const longitude = Number(this.textProperty(item, 'lon'));
+      if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        continue;
+      }
+
+      // « Paris » devient « Paris, France » pour distinguer les homonymes.
+      const addressRaw = item['address'];
+      const country =
+        typeof addressRaw === 'object' && addressRaw !== null
+          ? this.textProperty(this.asObject(addressRaw, 'adresse Nominatim'), 'country')
+          : null;
+      cities.push({ label: country ? `${name}, ${country}` : name, lat: latitude, lon: longitude });
+    }
+
+    return cities;
   }
 
   /**
@@ -659,8 +725,8 @@ export class VolService {
   }
 
   /** Retourne tous les spots parapente acceptés dans le rayon demandé. */
-  private async getSpots(key: string, radiusKm: number): Promise<Spot[]> {
-    const bounds = this.boxAround(this.nantes.lat, this.nantes.lon, radiusKm);
+  private async getSpots(key: string, referenceCity: ReferenceCity, radiusKm: number): Promise<Spot[]> {
+    const bounds = this.boxAround(referenceCity.lat, referenceCity.lon, radiusKm);
     const payload = new URLSearchParams({
       sud: String(bounds['sud']),
       nord: String(bounds['nord']),
@@ -668,8 +734,11 @@ export class VolService {
       est: String(bounds['est']),
       pratique: '1',
     });
-    // Clé de cache stable par rayon : la boîte est déterministe autour de Nantes.
-    const raw = await this.fetchWithCache(`spotair/spots/r${radiusKm}`, 'la liste des sites', () =>
+    // Clé de cache par ville et rayon : la boîte est déterministe pour les deux.
+    const raw = await this.fetchWithCache(
+      `spotair/spots/${referenceCity.lat}|${referenceCity.lon}|r${radiusKm}`,
+      'la liste des sites',
+      () =>
       this.spotAirPost('/spots/spots-get.php', payload, key),
     );
 
@@ -720,7 +789,7 @@ export class VolService {
         continue;
       }
 
-      const distance = this.distanceKm(group.lat, group.lon, this.nantes.lat, this.nantes.lon);
+      const distance = this.distanceKm(group.lat, group.lon, referenceCity.lat, referenceCity.lon);
       if (distance > radiusKm || this.hasExcludedName(group.names)) {
         continue;
       }
@@ -833,16 +902,19 @@ export class VolService {
   }
 
   /** Construit la liste des balises météo dans la zone demandée. */
-  private async getBeacons(key: string, radiusKm: number): Promise<Beacon[]> {
-    const bounds = this.boxAround(this.nantes.lat, this.nantes.lon, radiusKm);
+  private async getBeacons(key: string, referenceCity: ReferenceCity, radiusKm: number): Promise<Beacon[]> {
+    const bounds = this.boxAround(referenceCity.lat, referenceCity.lon, radiusKm);
     const payload = new URLSearchParams({
       sud: String(bounds['sud']),
       nord: String(bounds['nord']),
       ouest: String(bounds['ouest']),
       est: String(bounds['est']),
     });
-    // Clé de cache stable par rayon : la boîte est déterministe autour de Nantes.
-    const raw = await this.fetchWithCache(`spotair/beacons/r${radiusKm}`, 'les balises météo', () =>
+    // Clé de cache par ville et rayon : la boîte est déterministe pour les deux.
+    const raw = await this.fetchWithCache(
+      `spotair/beacons/${referenceCity.lat}|${referenceCity.lon}|r${radiusKm}`,
+      'les balises météo',
+      () =>
       this.spotAirPost('/balises/releves-get.php', payload, key),
     );
 
@@ -872,7 +944,7 @@ export class VolService {
           active: Boolean(beacon['active']),
           reading,
           km: this.roundEven(
-            this.distanceKm(latitude, longitude, this.nantes.lat, this.nantes.lon),
+            this.distanceKm(latitude, longitude, referenceCity.lat, referenceCity.lon),
           ),
         },
       ];

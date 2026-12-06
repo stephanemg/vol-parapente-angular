@@ -1,6 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormField, form, max, min } from '@angular/forms/signals';
-import { DayForecast, FlightReport, SiteResult, Spot } from './vol.models';
+import { DayForecast, FlightReport, ReferenceCity, SiteResult, Spot } from './vol.models';
 import { VolService } from './vol.service';
 
 /**
@@ -17,7 +17,7 @@ import { VolService } from './vol.service';
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
   /** Le service injecté s'occupe des API et des règles de vol. */
   private readonly volService = inject(VolService);
 
@@ -41,12 +41,31 @@ export class App implements OnInit {
   readonly statusMessage = signal('Chargement des sites et prévisions…');
   readonly errorMessage = signal('');
 
+  /** Ville de référence du rapport : la saisie exacte prime sur les suggestions. */
+  readonly referenceCity = signal<ReferenceCity>(this.volService.defaultCity);
+
+  /** Suggestions Nominatim (villes complètes) affichées pendant la recherche. */
+  readonly citySuggestions = signal<ReferenceCity[]>([]);
+
+  /** Vrai entre le début d'une frappe et la fin de la recherche Nominatim. */
+  readonly isSearchingCities = signal(false);
+
+  /** Temporisation de 400 ms : chaque frappe relance la recherche. */
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
   /**
    * Angular appelle cette méthode une fois le composant prêt.
    * Elle lance le même chargement initial que la page HTML de référence.
    */
   ngOnInit(): void {
     void this.refresh();
+  }
+
+  /** Angular détruit le composant une seule fois ; on annule la recherche en cours. */
+  ngOnDestroy(): void {
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+    }
   }
 
   /** Met à jour l'horizon de prévisions sélectionné. */
@@ -78,8 +97,12 @@ export class App implements OnInit {
     this.statusMessage.set('Chargement des sites, balises et prévisions…');
 
     try {
+      // La saisie de ville est résolue avant le chargement : si elle échoue,
+      // l'ancienne ville n'est pas utilisée par erreur pour ce rapport.
+      await this.applyCityQuery();
+
       // Le service retourne des données prêtes à afficher par ce composant.
-      const report = await this.volService.loadReport(radius, days);
+      const report = await this.volService.loadReport(radius, days, this.referenceCity());
       this.report.set(report);
       this.statusMessage.set(
         `Actualisé à ${new Date().toLocaleTimeString('fr-FR', {
@@ -98,6 +121,107 @@ export class App implements OnInit {
       this.statusMessage.set('Échec du chargement');
     } finally {
       this.isLoading.set(false);
+    }
+  }
+
+  /**
+   * Chaque frappe dans le champ « Ville » relance une recherche Nominatim,
+   * limitée à trois caractères minimum et espacée de 400 ms entre deux frappes.
+   */
+  onCitySearch(event: Event): void {
+    const query = (event.target as HTMLInputElement).value.trim();
+
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+    }
+
+    // Moins de trois caractères : pas assez d'information pour une recherche utile.
+    if (query.length < 3) {
+      this.citySuggestions.set([]);
+      this.isSearchingCities.set(false);
+      return;
+    }
+
+    this.isSearchingCities.set(true);
+    this.searchTimer = setTimeout(() => {
+      void (async () => {
+        try {
+          const cities = await this.volService.searchCities(query);
+          // La liste ne s'affiche que si la saisie est toujours d'actualité.
+          if (this.cityValue() === query) {
+            this.citySuggestions.set(cities);
+          }
+        } catch (error: unknown) {
+          console.warn('Recherche de villes impossible :', error);
+        } finally {
+          if (this.cityValue() === query) {
+            this.isSearchingCities.set(false);
+          }
+        }
+      })();
+    }, 400);
+  }
+
+  /** Applique la suggestion choisie et relance automatiquement le rapport pour cette ville. */
+  selectCity(city: ReferenceCity): void {
+    // Une recherche Nominatim peut être encore en attente : on l'annule pour éviter
+    // de réafficher des suggestions par-dessus les résultats du nouveau rapport.
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    const input = document.getElementById('city') as HTMLInputElement | null;
+    if (input !== null) {
+      input.value = city.label;
+    }
+    // La ville est déjà connue : applyCityQuery() ne relancera pas Nominatim.
+    this.referenceCity.set(city);
+    this.citySuggestions.set([]);
+    this.isSearchingCities.set(false);
+    void this.refresh();
+  }
+
+  /** Lit la valeur courante du champ « Ville » de l'interface. */
+  private cityValue(): string {
+    const input = document.getElementById('city') as HTMLInputElement | null;
+    return (input?.value ?? '').trim();
+  }
+
+  /**
+   * Convertit le nom saisi en ville de référence avant de charger le rapport.
+   *
+   * La saisie exacte prime, puis la suggestion commençant par ce nom ; si rien
+   * ne correspond, l'ancienne ville est restaurée dans le champ et une erreur
+   * remonte au chargement pour informer l'utilisateur.
+   */
+  private async applyCityQuery(): Promise<void> {
+    const query = this.cityValue();
+
+    // Champ vide ou déjà appliqué : on conserve la ville de référence actuelle.
+    if (query === '' || query.toLowerCase() === this.referenceCity().label.toLowerCase()) {
+      return;
+    }
+
+    try {
+      const cities = await this.volService.searchCities(query);
+      const key = query.toLowerCase();
+      const city =
+        cities.find((candidate) => candidate.label.toLowerCase() === key) ??
+        cities.find((candidate) => candidate.label.toLowerCase().startsWith(key)) ??
+        (cities.length > 0 ? cities[0] : null);
+
+      if (city === null) {
+        throw new Error(`Ville introuvable : ${query}`);
+      }
+
+      this.referenceCity.set(city);
+    } catch (error: unknown) {
+      // On restaure le dernier nom valide pour que la correction soit facile.
+      const input = document.getElementById('city') as HTMLInputElement | null;
+      if (input !== null) {
+        input.value = this.referenceCity().label;
+      }
+      throw error instanceof Error ? error : new Error('Ville introuvable');
     }
   }
 

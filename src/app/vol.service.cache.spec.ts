@@ -78,10 +78,12 @@ describe('VolService — repli sur le cache local des données SpotAiR', () => {
 
     expect(await cache.read<string>('spotair/keys')).not.toBeNull();
     // La valeur cachée est le tableau brut SpotAiR, déjà parsé par spotAirPost.
-    const spots = await cache.read<unknown[]>('spotair/spots/r150');
+    // La clé embarque la ville de référence : la boîte SpotAiR change avec elle.
+    const nantes = '47.218|-1.554';
+    const spots = await cache.read<unknown[]>(`spotair/spots/${nantes}|r150`);
     expect(JSON.stringify(spots?.value ?? [])).toContain('Chaudefonds');
-    // getBeacons reçoit radiusKm + 10 : la clé est donc bien « r160 ».
-    expect(await cache.read<unknown>('spotair/beacons/r160')).not.toBeNull();
+    // getBeacons reçoit radiusKm + 10 : le rayon est donc bien « r160 ».
+    expect(await cache.read<unknown>(`spotair/beacons/${nantes}|r160`)).not.toBeNull();
   });
 
   it('continue d’afficher les sites connus quand SpotAiR est hors-ligne', async () => {

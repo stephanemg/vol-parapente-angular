@@ -1,4 +1,4 @@
-import { Spot, WindHour } from './vol.models';
+import { ReferenceCity, Spot, WindHour } from './vol.models';
 import { SpotsCacheService } from './spots-cache.service';
 import { VolService } from './vol.service';
 import { vi } from 'vitest';
@@ -377,3 +377,151 @@ describe('VolService — page publique SpotAiR des sites', () => {
     }
   });
 });
+
+/**
+ * Stabilité de la ville de référence : recherche Nominatim et centrage du rayon.
+ *
+ * Le service doit interroger SpotAiR dans une boîte centrée sur la ville demandée
+ * (et non plus Nantes uniquement) sans toucher aux règles de vol elles-mêmes.
+ */
+describe('VolService — ville de référence', () => {
+  /** Réponse Nominatim simulée : homonymes à distinguer et résultat sans nom. */
+  const nominatimResponse = JSON.stringify([
+    { name: 'Toulouse', lat: '43.6043572', lon: '1.4439389', address: { country: 'France' } },
+    { name: 'Toulouse-Lautrec', lat: '43.6201', lon: '1.4502', address: { country: 'France' } },
+    // Ce résultat n'a pas de nom exploitable : il doit être ignoré silencieusement.
+    { lat: '47.2184735', lon: '-1.5535906' },
+  ]);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('transforme la réponse Nominatim en villes distinguées par pays', async () => {
+    let requestedUrl = '';
+    vi.stubGlobal(
+      'fetch',
+      (input: unknown) => {
+        requestedUrl = String(input);
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(nominatimResponse) });
+      },
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('toulouse');
+
+    expect(requestedUrl).toContain('format=jsonv2&limit=5');
+    expect(requestedUrl).toContain('q=toulouse');
+    expect(cities.map((city) => city.label)).toEqual([
+      'Toulouse, France',
+      'Toulouse-Lautrec, France',
+    ]);
+    expect(cities[0].lat).toBeCloseTo(43.6043572);
+    expect(cities[0].lon).toBeCloseTo(1.4439389);
+  });
+
+  it('ne lance aucune recherche pour moins de trois caractères', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      (input: unknown) => {
+        calls += 1;
+        return Promise.resolve({ ok: true, text: () => Promise.resolve('[]') });
+      },
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('to');
+
+    expect(calls).toBe(0);
+    expect(cities).toEqual([]);
+  });
+
+  it('retourne une liste vide quand Nominatim ne renvoie pas un tableau', async () => {
+    vi.stubGlobal(
+      'fetch',
+      (input: unknown) =>
+        Promise.resolve({ ok: true, text: () => Promise.resolve('{"error":"rate limit"}') }),
+    );
+
+    const cities = await new VolService(new SpotsCacheService()).searchCities('toulouse');
+
+    expect(cities).toEqual([]);
+  });
+
+  it('centre le rayon sur la ville demandée et exclut les sites trop lointains', async () => {
+    const toulouse: ReferenceCity = { label: 'Toulouse, France', lat: 43.604, lon: 1.444 };
+    // Le site simulé est à environ 2 km de Toulouse et plus de 450 km de Nantes.
+    const spotEnvelope = JSON.stringify({
+      code: '200',
+      msg: '',
+      data: [
+        {
+          latitude: 43.621,
+          longitude: 1.451,
+          type: 1,
+          orientations: 1,
+          noms: { fr: 'Chaudefonds' },
+          niveau: '',
+        },
+      ],
+    });
+    const emptyEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
+    const openMeteo = JSON.stringify({
+      current: {
+        time: '2026-07-15T10:30',
+        wind_speed_10m: 15,
+        wind_direction_10m: 0,
+        wind_gusts_10m: 20,
+      },
+      hourly: {
+        time: ['2026-07-15T10:00'],
+        wind_speed_10m: [15],
+        wind_direction_10m: [0],
+        wind_gusts_10m: [20],
+      },
+    });
+    const bootdata =
+      'var apiKeys=' +
+      JSON.stringify({ spots: 'cles-spots-test', balises: 'cles-balises-test' }) +
+      ';';
+
+    // Les bornes de la boîte SpotAiR voyagent dans le corps POST, pas dans l'URL.
+    const spotairBodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      (input: unknown, init?: { body?: string }) => {
+        const url = String(input);
+        if (url.includes('bootdata')) {
+          return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdata) });
+        }
+        if (url.includes('spots-get')) {
+          spotairBodies.push(init?.body ?? '');
+          return Promise.resolve({ ok: true, text: () => Promise.resolve(spotEnvelope) });
+        }
+        if (url.includes('releves-get')) {
+          return Promise.resolve({ ok: true, text: () => Promise.resolve(emptyEnvelope) });
+        }
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteo) });
+      },
+    );
+
+    const service = new VolService(new SpotsCacheService());
+
+    // Ville par défaut (Nantes) : le site simulé est trop loin et disparaît.
+    const defaultReport = await service.loadReport(150, 3);
+    expect(defaultReport.spots).toEqual([]);
+
+    // Toulouse comme référence : la même réponse SpotAiR donne un site à ~2 km.
+    const toulouseReport = await service.loadReport(150, 3, toulouse);
+    expect(toulouseReport.errors).toEqual([]);
+    expect(toulouseReport.spots.map((candidate) => candidate.nom)).toContain('Chaudefonds');
+    expect(toulouseReport.spots[0].km).toBeLessThan(20);
+
+    // Deux boîtes distinctes ont été demandées : l'une autour de Toulouse,
+    // l'autre autour de Nantes (comparaison des bords nord de chaque boîte).
+    expect(spotairBodies.length).toBe(2);
+    // 47,2°N + ~1,4° ≈ 48,6° (Nantes) ; 43,6°N + ~1,4° ≈ 45,0° (Toulouse).
+    expect(spotairBodies.some((body) => body.includes('nord=45.'))).toBe(true);
+    expect(spotairBodies.some((body) => body.includes('nord=48.'))).toBe(true);
+  });
+});
+

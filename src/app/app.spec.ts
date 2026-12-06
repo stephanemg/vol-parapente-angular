@@ -18,6 +18,8 @@ describe('App', () => {
   };
   const fakeVolService = {
     loadReport: vi.fn().mockResolvedValue(fakeReport),
+    // Le composant lit cette ville au démarrage : le double doit l'exposer aussi.
+    defaultCity: { label: 'Nantes', lat: 47.218, lon: -1.554 },
     formatCurrentTime: () => 'jeu 03/12/2026 10h30',
     formatWind: () => 'vent de test',
     formatForecastWind: (hours: SiteResult['days'][number]['hours']) =>
@@ -54,7 +56,30 @@ describe('App', () => {
   it('démarre le chargement du rapport à la création du composant', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    expect(TestBed.inject(VolService).loadReport).toHaveBeenCalledWith(100, 3);
+    // loadReport reçoit aussi la ville de référence par défaut du service.
+    expect(TestBed.inject(VolService).loadReport).toHaveBeenCalledWith(
+      100,
+      3,
+      expect.objectContaining({ label: 'Nantes' }),
+    );
+  });
+
+  it('relance le rapport automatiquement quand on choisit une suggestion de ville', async () => {
+    const angers = { label: 'Angers, France', lat: 47.478, lon: -0.563 };
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    // Le premier chargement (ville par défaut) est déjà terminé ici.
+    expect(TestBed.inject(VolService).loadReport).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.selectCity(angers);
+
+    // La ville choisie devient la référence sans relancer Nominatim, et le rapport
+    // s'actualise automatiquement pour les sites de cette nouvelle ville.
+    expect(fixture.componentInstance.referenceCity().label).toBe('Angers, France');
+    await vi.waitFor(() => {
+      expect(TestBed.inject(VolService).loadReport).toHaveBeenCalledTimes(2);
+    });
+    expect(TestBed.inject(VolService).loadReport).toHaveBeenLastCalledWith(100, 3, angers);
   });
 
   it('affiche les prévisions de chaque site au lieu de répéter celles du premier', async () => {
@@ -114,6 +139,10 @@ describe('App', () => {
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
+    // La chaîne async de refresh() (ville → loadReport → signaux) se termine sur des
+    // microtâches : un tick macrotâche + une détection forcée figent le DOM final.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
     const forecastText = (fixture.nativeElement as HTMLElement).querySelectorAll(
       'main > section.card',
     )[1].textContent;
@@ -259,6 +288,8 @@ describe('App — lien vers la page SpotAiR du site', () => {
           provide: VolService,
           useValue: {
             loadReport,
+            // Le composant lit la ville par défaut du service dans son titre.
+            defaultCity: { label: 'Nantes', lat: 47.218, lon: -1.554 },
             formatCurrentTime: () => 'jeu 03/12/2026 10h30',
             formatWind: (speed?: number | null) => `${speed ?? 'vide'} km/h`,
             formatForecastWind: (hours: SiteResult['days'][number]['hours']) =>
@@ -280,6 +311,10 @@ describe('App — lien vers la page SpotAiR du site', () => {
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
+    // La chaîne async de refresh() (ville → loadReport → signaux) se termine sur des
+    // microtâches : un tick macrotâche + une détection forcée figent le DOM final.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
     // Le nom est relié à la page publique du site dans chaque carte qui l'affiche.
@@ -298,6 +333,10 @@ describe('App — lien vers la page SpotAiR du site', () => {
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
+    // La chaîne async de refresh() (ville → loadReport → signaux) se termine sur des
+    // microtâches : un tick macrotâche + une détection forcée figent le DOM final.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.querySelectorAll('a.name').length).toBe(0);
@@ -326,6 +365,8 @@ describe('App — animation de chargement des prévisions', () => {
           provide: VolService,
           useValue: {
             loadReport,
+            // Le composant lit la ville par défaut du service dans son titre.
+            defaultCity: { label: 'Nantes', lat: 47.218, lon: -1.554 },
             formatCurrentTime: () => 'jeu 03/12/2026 10h30',
             formatWind: (speed?: number | null) => `${speed ?? 'vide'} km/h`,
             formatForecastWind: (hours: SiteResult['days'][number]['hours']) =>
