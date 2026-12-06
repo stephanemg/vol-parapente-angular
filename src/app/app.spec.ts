@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { App } from './app';
 import { FlightReport, SiteResult } from './vol.models';
+import { SpotsCacheService } from './spots-cache.service';
 import { VolService } from './vol.service';
 
 describe('App', () => {
@@ -63,6 +64,7 @@ describe('App', () => {
         lat: 47.218,
         lon: -1.554,
         km,
+        url: null,
         orientations: 1,
         niveau: '',
         override: null,
@@ -122,12 +124,13 @@ describe('App', () => {
 });
 
 describe('VolService — règles reprises du script Python', () => {
-  const service = new VolService();
+  const service = new VolService(new SpotsCacheService());
   const spot = {
     nom: 'Site de test',
     lat: 47.218,
     lon: -1.554,
     km: 0,
+    url: null,
     orientations: 1,
     niveau: '',
     override: null,
@@ -167,5 +170,197 @@ describe('VolService — règles reprises du script Python', () => {
     const windows = service.windowsForDay(hours, spot);
     expect(windows).toHaveLength(1);
     expect(windows[0].map((hour) => hour.hh)).toEqual([10, 11]);
+  });
+});
+
+describe('App — lien vers la page SpotAiR du site', () => {
+  const spotairUrl = 'https://www.spotair.mobi/spot/42834';
+  const loadReport = vi.fn();
+
+  /** Rapport de test dont l'unique site expose (ou non) son URL SpotAiR. */
+  function buildReport(url: string | null): FlightReport {
+    const spot = {
+      nom: 'Premier site',
+      lat: 47.218,
+      lon: -1.554,
+      km: 10,
+      url,
+      orientations: 1,
+      niveau: '',
+      override: null,
+    };
+    return {
+      radiusKm: 100,
+      daysToShow: 3,
+      now: { y: 2026, m: 12, d: 3, hh: 10, min: 30 },
+      spots: [spot],
+      results: [
+        {
+          spot,
+          forecast: {
+            nowTime: null,
+            currentSpeed: 15,
+            currentDirection: 0,
+            currentGust: 20,
+            hours: [],
+            sunDays: [],
+          },
+          flyable: true,
+          reason: 'conditions OK',
+          speed: 15,
+          direction: 0,
+          gust: 20,
+          source: 'Open-Meteo',
+          goodHours: 0,
+          days: [
+            {
+              date: { y: 2026, m: 12, d: 4 },
+              label: 'Demain',
+              hours: [
+                {
+                  y: 2026,
+                  m: 12,
+                  d: 4,
+                  hh: 10,
+                  min: 0,
+                  t: '2026-12-04T10:00',
+                  v: 15,
+                  dir: 0,
+                  gust: 20,
+                },
+                {
+                  y: 2026,
+                  m: 12,
+                  d: 4,
+                  hh: 11,
+                  min: 0,
+                  t: '2026-12-04T11:00',
+                  v: 15,
+                  dir: 0,
+                  gust: 20,
+                },
+              ],
+              windows: [],
+            },
+          ],
+        },
+      ],
+      errors: [],
+      isEmpty: false,
+    };
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        {
+          provide: VolService,
+          useValue: {
+            loadReport,
+            formatCurrentTime: () => 'jeu 03/12/2026 10h30',
+            formatWind: (speed?: number | null) => `${speed ?? 'vide'} km/h`,
+            formatForecastWind: (hours: SiteResult['days'][number]['hours']) =>
+              hours.length === 0
+                ? 'vent nul'
+                : `de ${Math.min(...hours.map((hour) => hour.v))} à ${Math.max(...hours.map((hour) => hour.v))} km/h`,
+            formatOrientations: () => 'N',
+            getWindowAnnotations: () => [],
+            formatWindowDetail: () => '',
+            formatHour: (hour: number) => `${hour}h`,
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  it('affiche le nom du site comme lien vers sa page SpotAiR', async () => {
+    loadReport.mockResolvedValue(buildReport(spotairUrl));
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    // Le nom est relié à la page publique du site dans chaque carte qui l'affiche.
+    const links = Array.from(compiled.querySelectorAll<HTMLAnchorElement>('a.name'));
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.textContent).toContain('Premier site');
+      expect(link.getAttribute('href')).toBe(spotairUrl);
+      // Le lien reste dans l'onglet : le bouton « retour » ramène à l'application.
+      expect(link.hasAttribute('target')).toBe(false);
+    }
+  });
+
+  it("affiche un simple nom quand l'URL SpotAiR est inconnue", async () => {
+    loadReport.mockResolvedValue(buildReport(null));
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelectorAll('a.name').length).toBe(0);
+    expect(compiled.querySelector('.name')?.textContent).toContain('Premier site');
+  });
+});
+
+describe('App — animation de chargement des prévisions', () => {
+  const loadReport = vi.fn();
+  const emptyReport: FlightReport = {
+    radiusKm: 100,
+    daysToShow: 3,
+    now: { y: 2026, m: 12, d: 3, hh: 10, min: 30 },
+    spots: [],
+    results: [],
+    errors: [],
+    isEmpty: true,
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        {
+          provide: VolService,
+          useValue: {
+            loadReport,
+            formatCurrentTime: () => 'jeu 03/12/2026 10h30',
+            formatWind: (speed?: number | null) => `${speed ?? 'vide'} km/h`,
+            formatForecastWind: (hours: SiteResult['days'][number]['hours']) =>
+              hours.length === 0
+                ? 'vent nul'
+                : `de ${Math.min(...hours.map((hour) => hour.v))} à ${Math.max(...hours.map((hour) => hour.v))} km/h`,
+            formatOrientations: () => 'N',
+            getWindowAnnotations: () => [],
+            formatWindowDetail: () => '',
+            formatHour: (hour: number) => `${hour}h`,
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  it('affiche la barre de chargement pendant le rapport et la masque une fois terminé', async () => {
+    let resolveReport!: (report: FlightReport) => void;
+    // Le rapport reste volontairement en attente pour observer l'état de chargement.
+    loadReport.mockReturnValue(
+      new Promise<FlightReport>((resolve) => {
+        resolveReport = resolve;
+      }),
+    );
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.loading-bar')).not.toBeNull();
+
+    resolveReport(emptyReport);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.loading-bar')).toBeNull();
   });
 });

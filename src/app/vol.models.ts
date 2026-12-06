@@ -26,6 +26,8 @@ export interface Spot {
   lon: number;
   /** Distance arrondie en kilomètres depuis Nantes. */
   km: number;
+  /** Lien vers la page SpotAiR du site (https://www.spotair.mobi/spot/<id>) ; null si inconnue. */
+  url: string | null;
   /** Masque binaire des orientations SpotAiR; null signifie inconnu. */
   orientations: number | null;
   niveau: string;

@@ -127,6 +127,17 @@ button:active {
   font-weight: 700;
 }
 
+/* Le nom du site devient un lien vers sa page SpotAiR sans changer son aspect. */
+a.name {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.name:hover,
+a.name:focus-visible {
+  text-decoration: underline;
+}
+
 /* Les classes de badge donnent la même couleur au statut direct et aux jours. */
 .badge {
   margin-left: auto;
@@ -232,4 +243,49 @@ button:active {
 .orientation-row {
   padding: 5px 0;
   border-top: 1px dashed var(--border);
+  .orientation-row {
+    padding: 5px 0;
+    border-top: 1px dashed var(--border);
+  }
+
+  /* Barre de progression indéterminée pendant le chargement des prévisions. */
+  .loading-bar {
+    position: relative;
+    height: 3px;
+    margin-top: 12px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  /* Le segment glisse en boucle ; l'animation reste discrète, sans rebond. */
+  .loading-bar::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 35%;
+    border-radius: inherit;
+    background: var(--muted);
+    animation: loading-slide 1.2s ease-in-out infinite;
+  }
+
+  @keyframes loading-slide {
+    from {
+      transform: translateX(-110%);
+    }
+    to {
+      transform: translateX(390%);
+    }
+  }
+
+  /* Les utilisateurs sensibles au mouvement reçoivent une barre statique. */
+  @media (prefers-reduced-motion: reduce) {
+    .loading-bar::after {
+      animation: none;
+      width: 100%;
+      opacity: 0.5;
+    }
+  }
 }

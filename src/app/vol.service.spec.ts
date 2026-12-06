@@ -1,5 +1,7 @@
 import { Spot, WindHour } from './vol.models';
+import { SpotsCacheService } from './spots-cache.service';
 import { VolService } from './vol.service';
+import { vi } from 'vitest';
 
 /**
  * Tests de stabilité des secteurs d'orientation de vent.
@@ -14,7 +16,7 @@ import { VolService } from './vol.service';
  * que les masques SpotAiR bruts.
  */
 describe('VolService — secteurs d’orientation de vent', () => {
-  const service = new VolService();
+  const service = new VolService(new SpotsCacheService());
   /** Doit correspondre à orientationMargin dans vol.service.ts. */
   const margin = 10;
 
@@ -24,6 +26,7 @@ describe('VolService — secteurs d’orientation de vent', () => {
       lat: 47,
       lon: -2,
       km: 10,
+      url: null,
       orientations: null,
       niveau: '',
       override: null,
@@ -239,7 +242,7 @@ describe('VolService — secteurs d’orientation de vent', () => {
  * métier du service. Les datetimes attendus sont en heure locale Europe/Paris.
  */
 describe('VolService — lever et coucher du soleil', () => {
-  const service = new VolService();
+  const service = new VolService(new SpotsCacheService());
 
   it('convertit le bloc « daily » en jours de lever/coucher', () => {
     const days = service.parseSunTimes({
@@ -283,5 +286,94 @@ describe('VolService — lever et coucher du soleil', () => {
     expect(days).toEqual([
       { date: { y: 2026, m: 12, d: 4 }, sunrise: '2026-12-04T08:33', sunset: null },
     ]);
+  });
+});
+
+describe('VolService — page publique SpotAiR des sites', () => {
+  const service = new VolService(new SpotsCacheService());
+  const spotairUrl = 'https://www.spotair.mobi/spot/42834';
+
+  /** Réponse simulée de bootdata.js.php : les clés API publiques SpotAiR. */
+  const bootdataResponse = `var apiKeys=${JSON.stringify({ spots: 'cles-spots-test', balises: 'cles-balises-test' })};`;
+
+  /** Enveloppe vide SpotAiR pour les listes qui ne contiennent rien (balises). */
+  const emptySpotAirEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
+
+  /** Réponse simulée de spots-get.php ; l'id du site est omis si la valeur vaut null. */
+  function spotsResponse(spotId: number | null): string {
+    const spot: Record<string, unknown> = {
+      latitude: 47.5614,
+      longitude: -0.9087,
+      // Le bit 1 (parapente) est posé ; le bit 8 (treuil) reste vide.
+      type: 1,
+      orientations: 1,
+      noms: { fr: 'Chaudefonds' },
+      niveau: 'débutant',
+    };
+    if (spotId !== null) {
+      spot['id'] = spotId;
+    }
+    // L'API SpotAiR enveloppe la liste dans { code, msg, data }.
+    return JSON.stringify({ code: '200', msg: '', data: [spot] });
+  }
+
+  /** Vent constant et volable : 15 km/h de nord, rafales 20. */
+  const openMeteoResponse = JSON.stringify({
+    current: { time: '2026-07-15T10:30', wind_speed_10m: 15, wind_direction_10m: 0, wind_gusts_10m: 20 },
+    hourly: {
+      time: ['2026-07-15T10:00', '2026-07-15T11:00'],
+      wind_speed_10m: [15, 15],
+      wind_direction_10m: [0, 0],
+      wind_gusts_10m: [20, 20],
+    },
+  });
+
+  /** Coupe le réseau et répond aux trois API attendues par loadReport. */
+  function stubNetwork(spotId: number | null): void {
+    // Le service n'utilise que .ok et .text() des réponses (vol.service.ts, request()).
+    vi.stubGlobal('fetch', (input: unknown) => {
+      const url = String(input);
+      if (url.includes('bootdata')) {
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdataResponse) });
+      }
+      // Le site testé provient de la liste SpotAiR ; les balises restent vides.
+      if (url.includes('spots-get')) {
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(spotsResponse(spotId)) });
+      }
+      if (url.includes('releves-get')) {
+        return Promise.resolve({ ok: true, text: () => Promise.resolve(emptySpotAirEnvelope) });
+      }
+      // Les autres requêtes sont les prévisions Open-Meteo des sites.
+      return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteoResponse) });
+    });
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('construit l\'URL publique du site depuis son id SpotAiR', async () => {
+    stubNetwork(42834);
+
+    const report = await service.loadReport(150, 3);
+
+    expect(report.errors).toEqual([]);
+    // Le nom est conservé pour que l'interface puisse le lier à la page du site.
+    expect(report.spots.map((spot) => spot.nom)).toContain('Chaudefonds');
+    expect(report.spots.map((spot) => spot.url)).toContain(spotairUrl);
+    const result = report.results.find((candidate) => candidate.spot.nom === 'Chaudefonds');
+    expect(result?.spot.url).toBe(spotairUrl);
+  });
+
+  it('laisse l\'URL à null quand le site n\'expose pas d\'id', async () => {
+    stubNetwork(null);
+
+    const report = await service.loadReport(150, 3);
+
+    expect(report.errors).toEqual([]);
+    expect(report.spots.length).toBeGreaterThan(0);
+    for (const spot of report.spots) {
+      expect(spot.url).toBeNull();
+    }
   });
 });

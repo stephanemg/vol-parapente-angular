@@ -55,6 +55,11 @@
     <p class="status" aria-live="polite">{{ statusMessage() }}</p>
   </header>
 
+  <!-- Barre de progression visible uniquement pendant le chargement des prévisions. -->
+  @if (isLoading()) {
+    <div class="loading-bar" aria-hidden="true"></div>
+  }
+
   <!-- Une erreur générale est différente d'une prévision manquante pour un site. -->
   @if (errorMessage()) {
     <div class="error" role="alert">{{ errorMessage() }}</div>
@@ -81,7 +86,12 @@
           <article class="site">
             <div class="site-title">
               <span class="distance">{{ result.spot.km }} km</span>
-              <span class="name">{{ result.spot.nom }}</span>
+              <!-- Le lien ouvre la page SpotAiR du site ; il reste dans l'onglet pour pouvoir revenir. -->
+              @if (result.spot.url; as spotUrl) {
+                <a class="name" [href]="spotUrl">{{ result.spot.nom }}</a>
+              } @else {
+                <span class="name">{{ result.spot.nom }}</span>
+              }
               <span class="badge" [class]="'badge ' + currentBadgeClass(result)">
                 {{ currentBadge(result) }}
               </span>
@@ -119,7 +129,12 @@
               <article class="site">
                 <div class="site-title">
                   <span class="distance">{{ result.spot.km }} km</span>
-                  <span class="name">{{ result.spot.nom }}</span>
+                  <!-- Le lien ouvre la page SpotAiR du site ; il reste dans l'onglet pour pouvoir revenir. -->
+                  @if (result.spot.url; as spotUrl) {
+                    <a class="name" [href]="spotUrl">{{ result.spot.nom }}</a>
+                  } @else {
+                    <span class="name">{{ result.spot.nom }}</span>
+                  }
                   <span class="badge" [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)">
                     {{ forecastBadge(siteDay, result.spot) }}
                   </span>
@@ -157,7 +172,12 @@
           <article class="site">
             <div class="site-title">
               <span class="distance">{{ result.spot.km }} km</span>
-              <span class="name">{{ result.spot.nom }}</span>
+              <!-- Le lien ouvre la page SpotAiR du site ; il reste dans l'onglet pour pouvoir revenir. -->
+              @if (result.spot.url; as spotUrl) {
+                <a class="name" [href]="spotUrl">{{ result.spot.nom }}</a>
+              } @else {
+                <span class="name">{{ result.spot.nom }}</span>
+              }
               <span class="orientation">
                 {{ formatOrientations(result.spot) }}
               </span>
@@ -203,12 +223,19 @@
       <!-- Cette liste reprend l'ordre SpotAiR par distance depuis Nantes. -->
       <section class="card">
         <h2>ORIENTATIONS FAVORABLES — SpotAiR</h2>
-        <p class="muted">Marge tolérée : 10° de part et d'autre des orientations idéales (« orientation limite »).</p>
+        <p class="muted">
+          Marge tolérée : 10° de part et d'autre des orientations idéales (« orientation limite »).
+        </p>
 
         @for (spot of data.spots; track spot.nom + spot.km) {
           <div class="site-title orientation-row">
             <span class="distance">{{ spot.km }} km</span>
-            <span class="name">{{ spot.nom }}</span>
+            <!-- Le lien ouvre la page SpotAiR du site ; il reste dans l'onglet pour pouvoir revenir. -->
+            @if (spot.url; as spotUrl) {
+              <a class="name" [href]="spotUrl">{{ spot.nom }}</a>
+            } @else {
+              <span class="name">{{ spot.nom }}</span>
+            }
             <span class="orientation">{{ formatOrientations(spot) }}</span>
           </div>
         }
@@ -221,8 +248,7 @@
           Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
           : vent 10-30 km/h (25-30 difficiles), rafales <= 30 km/h, écart <= 10 km/h et direction
           favorable ; marge tolérée de 10° de part et d'autre des secteurs avec avertissement, non
-          volable au-delà. Rafales inconnues :
-          non évalué. Sites treuil exclus.
+          volable au-delà. Rafales inconnues : non évalué. Sites treuil exclus.
         </p>
       </section>
     }

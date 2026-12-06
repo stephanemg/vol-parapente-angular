@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { SpotsCacheService } from './spots-cache.service';
 import {
   BeaconReading,
   CalendarDate,
@@ -23,6 +24,11 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class VolService {
+  /** Cache local des données SpotAiR : repli quand l'API est indisponible. */
+  constructor(private readonly spotAirCache: SpotsCacheService) {}
+
+  /** Notices « repli sur le cache » accumulées pendant la construction d'un rapport. */
+  private cacheNotices: string[] = [];
   // Les constantes reprennent les réglages et limites de vol du script Python.
   private readonly nantes = { lat: 47.218, lon: -1.554 };
   private readonly windMinimum = 10;
@@ -38,6 +44,8 @@ export class VolService {
   // Ces adresses sont publiques, comme dans la version HTML autonome.
   private readonly spotAirHost = 'https://www.spotair.mobi';
   private readonly bootDataUrl = `${this.spotAirHost}/js/com.pedro.kelspot.bootdata.js.php`;
+  /** Préfixe des pages publiques de site SpotAiR : https://www.spotair.mobi/spot/<id>. */
+  private readonly spotPagePrefix = `${this.spotAirHost}/spot/`;
   private readonly dataHost = 'https://data.spotair.mobi';
   private readonly openMeteoUrl = 'https://api.open-meteo.com/v1/forecast';
 
@@ -68,6 +76,9 @@ export class VolService {
    * commencent demain et couvrent le nombre de jours choisi dans l'interface.
    */
   async loadReport(radiusKm: number, daysToShow: number): Promise<FlightReport> {
+    // Un rapport ne réutilise jamais les notices d'un rapport précédent.
+    this.cacheNotices = [];
+
     const keys = await this.getSpotAirKeys();
     const spots = await this.getSpots(keys.spots, radiusKm);
     const beacons = await this.getBeacons(keys.balises, radiusKm + 10);
@@ -79,14 +90,15 @@ export class VolService {
         now: null,
         spots,
         results: [],
-        errors: [],
+        errors: [...this.cacheNotices],
         isEmpty: true,
       };
     }
 
     // On garde les erreurs météo isolées par spot: les autres sites restent visibles.
     const forecasts: Array<{ spot: Spot; forecast: SpotForecast }> = [];
-    const errors: string[] = [];
+    // Les notices de repli cache précèdent les erreurs météo éventuelles.
+    const errors: string[] = [...this.cacheNotices];
 
     for (const spot of spots) {
       try {
@@ -538,9 +550,35 @@ export class VolService {
     throw new Error(`échec HTTP ${url} : ${this.errorMessage(lastError)}`);
   }
 
+  /**
+   * Récupère une donnée SpotAiR avec repli sur le cache local.
+   *
+   * Chaque réponse valide est archivée pour que, si l'API devient injoignable,
+   * les sites connus restent affichés depuis la dernière réception correcte.
+   * Les prévisions Open-Meteo ne passent jamais par ce cache.
+   */
+  private async fetchWithCache<T>(cacheKey: string, label: string, live: () => Promise<T>): Promise<T> {
+    try {
+      const value = await live();
+      await this.spotAirCache.write(cacheKey, value);
+      return value;
+    } catch (error) {
+      const cached = await this.spotAirCache.read<T>(cacheKey);
+      if (cached !== null) {
+        const date = new Date(cached.savedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+        const notice = `Site SpotAiR injoignable : repli sur le cache local pour ${label} (dernière réception le ${date}).`;
+        if (!this.cacheNotices.includes(notice)) {
+          this.cacheNotices.push(notice);
+        }
+        return cached.value;
+      }
+      throw error;
+    }
+  }
+
   /** Récupère les clés publiques SpotAiR, mises à jour à chaque lancement. */
   private async getSpotAirKeys(): Promise<{ spots: string; balises: string }> {
-    const source = await this.request(this.bootDataUrl);
+    const source = await this.fetchWithCache('spotair/keys', 'les clés publiques', () => this.request(this.bootDataUrl));
     const match = /apiKeys\s*=\s*(\{.*?\})/s.exec(source);
 
     if (!match) {
@@ -630,7 +668,10 @@ export class VolService {
       est: String(bounds['est']),
       pratique: '1',
     });
-    const raw = await this.spotAirPost('/spots/spots-get.php', payload, key);
+    // Clé de cache stable par rayon : la boîte est déterministe autour de Nantes.
+    const raw = await this.fetchWithCache(`spotair/spots/r${radiusKm}`, 'la liste des sites', () =>
+      this.spotAirPost('/spots/spots-get.php', payload, key),
+    );
 
     if (!Array.isArray(raw)) {
       throw new Error('La liste de sites SpotAiR est invalide.');
@@ -651,6 +692,7 @@ export class VolService {
       if (!group) {
         group = {
           lat: latitude,
+          id: null,
           lon: longitude,
           type: 0,
           orientations: null,
@@ -693,6 +735,7 @@ export class VolService {
         lat: group.lat,
         lon: group.lon,
         km: this.roundEven(distance),
+        url: group.id === null ? null : `${this.spotPagePrefix}${group.id}`,
         orientations,
         niveau: [...new Set(group.levels)].sort().join('/'),
         override: this.orientationOverrideFor(group.names),
@@ -705,6 +748,12 @@ export class VolService {
 
   /** Regroupe les champs d'un site ou d'un de ses décollages enfants. */
   private addSpotEntry(group: SpotGroup, entry: JsonObject): void {
+    // Le premier appel porte le site lui-même : on retient son id pour la page publique
+    // (ou celui du décollage si le site parent n'en expose pas).
+    if (group.id === null) {
+      group.id = this.numberProperty(entry, 'id');
+    }
+
     const type = this.numberProperty(entry, 'type') ?? 0;
     group.type |= type;
 
@@ -792,7 +841,10 @@ export class VolService {
       ouest: String(bounds['ouest']),
       est: String(bounds['est']),
     });
-    const raw = await this.spotAirPost('/balises/releves-get.php', payload, key);
+    // Clé de cache stable par rayon : la boîte est déterministe autour de Nantes.
+    const raw = await this.fetchWithCache(`spotair/beacons/r${radiusKm}`, 'les balises météo', () =>
+      this.spotAirPost('/balises/releves-get.php', payload, key),
+    );
 
     if (!Array.isArray(raw)) {
       throw new Error('La liste de balises SpotAiR est invalide.');
@@ -1193,6 +1245,8 @@ export class VolService {
  */
 interface SpotGroup {
   lat: number;
+  /** Id du site (ou de son décollage) pour la page publique SpotAiR. */
+  id: number | null;
   lon: number;
   type: number;
   orientations: number | null;
