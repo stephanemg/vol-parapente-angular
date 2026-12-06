@@ -127,15 +127,11 @@ button:active {
   font-weight: 700;
 }
 
-/* Le nom du site devient un lien vers sa page SpotAiR sans changer son aspect. */
+/* Le nom du site devient un lien vers sa page SpotAiR, en bleu comme un lien classique. */
 a.name {
-  color: inherit;
-  text-decoration: none;
-}
-
-a.name:hover,
-a.name:focus-visible {
+  color: var(--link);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Les classes de badge donnent la même couleur au statut direct et aux jours. */

@@ -13,6 +13,7 @@
   --red: #943d36;
   --red-bg: #fbe8e5;
   --blue-bg: #e9f0f6;
+  --link: #0b62d4;
 }
 
 /* La même palette bascule automatiquement en mode sombre sur les appareils. */
@@ -30,6 +31,7 @@
     --red: #f28d81;
     --red-bg: #40211f;
     --blue-bg: #22313e;
+    --link: #8ab4f8;
   }
 }
 
