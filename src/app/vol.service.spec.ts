@@ -143,26 +143,30 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('masque SpotAiR : N seul (secteur idéal -10° à +10°, traversant le zéro)', () => {
-    expectSector('masque N', makeSpot('N', { orientations: 1 }), 350, 370);
+  it('masque SpotAiR : N seul (secteur idéal centré sur 0°)', () => {
+    expectSector('masque N', makeSpot('N', { orientations: 1 }), 0, 0);
   });
 
-  it('masque SpotAiR : N+NE (secteur idéal de -10° à +55°, traversant le zéro)', () => {
-    expectSector('masque N/NE', makeSpot('N/NE', { orientations: 3 }), 350, 415);
+  it('masque SpotAiR : N+NE (de 0° à 45°, même règle que l’override « N/NE »)', () => {
+    expectSector('masque N/NE', makeSpot('N/NE', { orientations: 3 }), 0, 45);
   });
 
-  it('masque SpotAiR : NO+N (secteur idéal de 305° à +10°, traversant le zéro)', () => {
-    expectSector('masque NO/N', makeSpot('NO/N', { orientations: 1 + 128 }), 305, 370);
+  it('masque SpotAiR : NO+N (de 315° à 360°, traversant le zéro)', () => {
+    expectSector('masque NO/N', makeSpot('NO/N', { orientations: 1 + 128 }), 315, 360);
   });
 
-  it('masque SpotAiR : E seul (secteur idéal 80° à 100°)', () => {
-    expectSector('masque E', makeSpot('E', { orientations: 4 }), 80, 100);
+  it('masque SpotAiR : E seul (secteur idéal centré sur 90°)', () => {
+    expectSector('masque E', makeSpot('E', { orientations: 4 }), 90, 90);
   });
 
-  it('masque SpotAiR : E+S (deux secteurs distincts)', () => {
+  it('masque SpotAiR : S+SO (de 180° à 225°)', () => {
+    expectSector('masque S/SO', makeSpot('S/SO', { orientations: 16 + 32 }), 180, 225);
+  });
+
+  it('masque SpotAiR : E+S (deux secteurs distincts, centrés sur 90° et 180°)', () => {
     const spot = makeSpot('E/S', { orientations: 4 + 16 });
-    expectSector('masque E/S — Est', spot, 80, 100); // secteur Est
-    expectSector('masque E/S — Sud', spot, 170, 190); // secteur Sud
+    expectSector('masque E/S — Est', spot, 90, 90); // secteur Est
+    expectSector('masque E/S — Sud', spot, 180, 180); // secteur Sud
   });
 
   it('masque SpotAiR : toutes les directions (volable quel que soit le vent)', () => {
@@ -171,6 +175,30 @@ describe('VolService — secteurs d’orientation de vent', () => {
       const result = evaluate(spot, direction);
       expect(result.flyable, `${direction}° devrait être volable`).toBe(true);
       expect(result.reason).toBe('conditions OK');
+    }
+  });
+
+  it('masque N/NE et override « N/NE » de Chaudefonds donnent le même verdict sur tout l’horizon', () => {
+    const byMask = makeSpot('Chaudefonds (masque API)', { orientations: 3 });
+    const byOverride = makeSpot('Chaudefonds', { override: { label: 'N/NE', angles: [0, 45] } });
+
+    // Balayage de tout l’horizon : pour « N/NE », la plage volable est [350°, 55°],
+    // dont l'idéal est [0°, 45°] ; au-delà du ±10° autour des bornes, refus.
+    for (let angle = 0; angle < 360; angle += 2.5) {
+      const fromMask = evaluate(byMask, angle);
+      const fromOverride = evaluate(byOverride, angle);
+      expect(fromMask.flyable, `masque ${angle}°`).toBe(fromOverride.flyable);
+      expect(fromMask.reason, `override ${angle}°`).toBe(fromOverride.reason);
+
+      let expectedFlyable: boolean;
+      if (angle <= 45) {
+        expectedFlyable = true; // idéal : de N à NE
+      } else if ((angle > 45 && angle <= 55) || angle >= 350) {
+        expectedFlyable = true; // orientation limite : ±10° autour des bornes (bornes comprises)
+      } else {
+        expectedFlyable = false; // hors de la plage limite : site non volable
+      }
+      expect(fromMask.flyable, `${angle}°`).toBe(expectedFlyable);
     }
   });
 
@@ -202,5 +230,58 @@ describe('VolService — secteurs d’orientation de vent', () => {
     // Et rien n'est signalé quand le vent reste dans le secteur idéal.
     const idealWindows = service.windowsForDay([hour(14, 20), hour(15, 30)], spot);
     expect(service.getWindowAnnotations(idealWindows[0], spot)).toHaveLength(0);
+  });
+});
+
+/**
+ * Tests de stabilité du lever et du coucher du soleil (bloc « daily » d'Open-Meteo).
+ * parseSunTimes est publique pour être testable directement, comme les autres règles
+ * métier du service. Les datetimes attendus sont en heure locale Europe/Paris.
+ */
+describe('VolService — lever et coucher du soleil', () => {
+  const service = new VolService();
+
+  it('convertit le bloc « daily » en jours de lever/coucher', () => {
+    const days = service.parseSunTimes({
+      time: ['2026-12-04', '2026-12-05'],
+      sunrise: ['2026-12-04T08:33', '2026-12-05T08:34'],
+      sunset: ['2026-12-04T17:25', '2026-12-05T17:24'],
+    });
+
+    expect(days).toEqual([
+      { date: { y: 2026, m: 12, d: 4 }, sunrise: '2026-12-04T08:33', sunset: '2026-12-04T17:25' },
+      { date: { y: 2026, m: 12, d: 5 }, sunrise: '2026-12-05T08:34', sunset: '2026-12-05T17:24' },
+    ]);
+  });
+
+  it('renvoie une liste vide quand le bloc « daily » est absent ou mal formé', () => {
+    expect(service.parseSunTimes(undefined)).toEqual([]);
+    expect(service.parseSunTimes(null)).toEqual([]);
+    expect(service.parseSunTimes(['2026-12-04'])).toEqual([]);
+    expect(service.parseSunTimes({ time: '2026-12-04' })).toEqual([]);
+  });
+
+  it('ignore les jours illisibles sans perdre les valides', () => {
+    const days = service.parseSunTimes({
+      time: ['2026-12-04', 'jour-inconnu', 20261205],
+      sunrise: ['2026-12-04T08:33', null, '2026-12-05T08:34'],
+      sunset: ['2026-12-04T17:25', '2026-12-05T17:24', '2026-12-05T17:24'],
+    });
+
+    expect(days).toEqual([
+      { date: { y: 2026, m: 12, d: 4 }, sunrise: '2026-12-04T08:33', sunset: '2026-12-04T17:25' },
+    ]);
+  });
+
+  it('tolère un tableau de coucher plus court et une date avec heure', () => {
+    const days = service.parseSunTimes({
+      time: ['2026-12-04T00:00'],
+      sunrise: ['2026-12-04T08:33'],
+      sunset: [],
+    });
+
+    expect(days).toEqual([
+      { date: { y: 2026, m: 12, d: 4 }, sunrise: '2026-12-04T08:33', sunset: null },
+    ]);
   });
 });

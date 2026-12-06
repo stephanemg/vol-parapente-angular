@@ -3,6 +3,7 @@ import {
   BeaconReading,
   CalendarDate,
   DayForecast,
+  DaySunTimes,
   FlightEvaluation,
   FlightReport,
   JsonObject,
@@ -853,6 +854,7 @@ export class VolService {
       longitude: String(spot.lon),
       current: 'wind_speed_10m,wind_direction_10m,wind_gusts_10m',
       hourly: 'wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+      daily: 'sunrise,sunset',
       forecast_days: '4',
       timezone: 'Europe/Paris',
     });
@@ -908,6 +910,55 @@ export class VolService {
       currentDirection: this.numberProperty(current, 'wind_direction_10m'),
       currentGust: this.numberProperty(current, 'wind_gusts_10m'),
       hours,
+      sunDays: this.parseSunTimes(response['daily']),
+    };
+  }
+
+  /**
+   * Convertit le bloc « daily » d'Open-Meteo en lever/coucher du soleil par jour prévu.
+   * Les datetimes sont en heure locale Europe/Paris (paramètre de la requête). Renvoie une
+   * liste vide si le bloc est absent ou illisible, pour ne jamais bloquer l'affichage des vents.
+   */
+  parseSunTimes(dailyValue: unknown): DaySunTimes[] {
+    if (typeof dailyValue !== 'object' || dailyValue === null || Array.isArray(dailyValue)) {
+      return [];
+    }
+    const daily = dailyValue as JsonObject;
+    const times = daily['time'];
+    const sunrises = daily['sunrise'];
+    const sunsets = daily['sunset'];
+    if (!Array.isArray(times) || !Array.isArray(sunrises) || !Array.isArray(sunsets)) {
+      return [];
+    }
+
+    const days: DaySunTimes[] = [];
+    for (let index = 0; index < times.length; index += 1) {
+      const date = this.parseApiDateOnly(times[index]);
+      if (date === null) {
+        continue; // Jour illisible : ignoré, les autres jours sont conservés.
+      }
+      days.push({
+        date,
+        sunrise: typeof sunrises[index] === 'string' ? sunrises[index] : null,
+        sunset: typeof sunsets[index] === 'string' ? sunsets[index] : null,
+      });
+    }
+    return days;
+  }
+
+  /** Lit une date « YYYY-MM-DD » (sans l'heure) renvoyée par Open-Meteo. */
+  private parseApiDateOnly(value: unknown): CalendarDate | null {
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (!match) {
+      return null;
+    }
+    return {
+      y: Number(match[1]),
+      m: Number(match[2]),
+      d: Number(match[3]),
     };
   }
 
@@ -1078,14 +1129,11 @@ export class VolService {
         length += 1;
       }
 
-      // Le secteur englobe ±10° autour de la première et de la dernière direction favorable.
-      let start = index * 45 - 10;
-      let end = index * 45 + (length - 1) * 45 + 10;
-      if (start < 0) {
-        // Secteur traversant le zéro : on garde start/fin dans l'ordre croissant.
-        start += 360;
-        end += 360;
-      }
+      // Bornes au centre des directions extrêmes (ex. « N/NE » → [0°, 45°]), comme pour
+      // les overrides manuels : la marge tolérée de ±orientationMargin° est appliquée
+      // ensuite par evaluateMoment, pas ici.
+      const start = index * 45;
+      const end = index * 45 + (length - 1) * 45;
       sectors.push([start, end]);
     }
     return sectors;

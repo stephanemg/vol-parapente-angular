@@ -73,6 +73,7 @@ describe('App', () => {
         currentDirection: 0,
         currentGust: 12,
         hours: [],
+        sunDays: [],
       },
       flyable: false,
       reason: 'vent trop faible',

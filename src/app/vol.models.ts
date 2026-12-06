@@ -46,6 +46,15 @@ export interface WindHour {
   gust: number | null;
 }
 
+/** Le lever et le coucher du soleil (heure locale Europe/Paris) d'un jour de prévision. */
+export interface DaySunTimes {
+  /** Date du jour, indépendante du fuseau horaire de l'appareil. */
+  date: CalendarDate;
+  /** Datetime ISO locale, par exemple « 2026-12-07T08:33 » ; null si indisponible. */
+  sunrise: string | null;
+  sunset: string | null;
+}
+
 /** Les prévisions d'un site et ses conditions météo actuelles. */
 export interface SpotForecast {
   nowTime: string | null;
@@ -53,6 +62,8 @@ export interface SpotForecast {
   currentDirection: number | null;
   currentGust: number | null;
   hours: WindHour[];
+  /** Le lever/coucher du soleil de chaque jour prévu, demandés dans la même requête Open-Meteo. */
+  sunDays: DaySunTimes[];
 }
 
 /** Le relevé récent de vent fourni par une balise SpotAiR. */
