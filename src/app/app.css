@@ -306,6 +306,17 @@ a.name {
   color: var(--link);
 }
 
+/* Lien discret du pied de page pour changer la réponse aux cookies. */
+.cookie-reset {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .orientation-row {
   padding: 5px 0;
   border-top: 1px dashed var(--border);

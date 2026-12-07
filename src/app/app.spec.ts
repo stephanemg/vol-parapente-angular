@@ -166,6 +166,8 @@ describe('App', () => {
 
 describe('App — consentement aux cookies et ville mémorisée', () => {
   const loadReport = vi.fn();
+  // Double de Nominatim : chaque test pilote la liste des villes proposées.
+  const searchCities = vi.fn();
   // Rapport vide : seul le comportement des cookies intéresse ces tests.
   const emptyReport: FlightReport = {
     radiusKm: 100,
@@ -187,7 +189,7 @@ describe('App — consentement aux cookies et ville mémorisée', () => {
           provide: VolService,
           useValue: {
             loadReport,
-            searchCities: vi.fn(),
+            searchCities,
             defaultCity: { label: 'Nantes', lat: 47.218, lon: -1.554 },
             formatCurrentTime: () => 'jeu 03/12/2026 10h30',
             formatWind: (speed?: number | null) => `${speed ?? 'vide'} km/h`,
@@ -273,6 +275,81 @@ describe('App — consentement aux cookies et ville mémorisée', () => {
       3,
       expect.objectContaining({ label: 'Nantes' }),
     );
+  });
+
+  it("repose la question quand l'utilisateur change d'avis", async () => {
+    const service = new CookieService();
+    service.setConsent(true);
+    service.storePreferredCity({ label: 'Angers, France', lat: 47.478, lon: -0.563 });
+
+    const { fixture, compiled } = await createApp();
+    expect(compiled.querySelector('.cookie-banner')).toBeNull(); // déjà consenti.
+
+    document.getElementById('cookie-reset')?.click();
+    fixture.detectChanges();
+
+    // La bannière revient et la décision précédente est effacée.
+    expect(compiled.querySelector('.cookie-banner')).not.toBeNull();
+    expect(new CookieService().hasConsentDecision()).toBe(false);
+  });
+
+  it('parcourt tout le cycle cookies et ville dans un navigateur simulé', async () => {
+    const angers = { label: 'Angers, France', lat: 47.478, lon: -0.563 };
+    searchCities.mockResolvedValue([angers]);
+
+    // --- Première visite : la question est posée et l'utilisateur refuse d'abord.
+    const first = await createApp();
+    expect(first.compiled.querySelector('.cookie-banner')).not.toBeNull();
+    document.getElementById('cookie-no')?.click();
+    first.fixture.detectChanges();
+
+    // Le refus est conservé ; sans consentement, rien n'est mémorisable.
+    expect(new CookieService().getConsent()).toBe('no');
+    expect(document.cookie).not.toContain('vol-parapente-city');
+
+    // --- Rechargement : le navigateur garde les cookies, la question ne se repose pas.
+    first.fixture.destroy();
+    const second = await createApp();
+    expect(second.compiled.querySelector('.cookie-banner')).toBeNull();
+    expect((second.compiled.querySelector('#city') as HTMLInputElement).value).toBe('Nantes');
+
+    // --- L'utilisateur change d'avis via le pied de page, puis accepte.
+    document.getElementById('cookie-reset')?.click();
+    second.fixture.detectChanges();
+    expect(second.compiled.querySelector('.cookie-banner')).not.toBeNull();
+    document.getElementById('cookie-yes')?.click();
+    second.fixture.detectChanges();
+    expect(new CookieService().getConsent()).toBe('yes');
+
+    // --- Il tape « Angers » et choisit la suggestion du double de Nominatim.
+    const cityInput = second.compiled.querySelector('#city') as HTMLInputElement;
+    cityInput.value = 'Angers';
+    cityInput.dispatchEvent(new Event('input'));
+
+    // Le délai de frappe (400 ms) est réel dans jsdom : on attend un bouton actif.
+    await vi.waitFor(
+      () => {
+        second.fixture.detectChanges();
+        expect(second.compiled.querySelector<HTMLButtonElement>('.suggestions button')?.disabled).toBe(false);
+      },
+      { timeout: 3000 },
+    );
+
+    second.compiled.querySelector<HTMLButtonElement>('.suggestions button')?.click();
+    await vi.waitFor(
+      () => expect(loadReport).toHaveBeenLastCalledWith(100, 3, angers),
+      { timeout: 3000 },
+    );
+
+    // La ville choisie est maintenant mémorisée pour la prochaine visite.
+    expect(document.cookie).toContain('vol-parapente-city');
+
+    // --- Rechargement final : même brouillon de cookies, page rechargée → Angers préchargé.
+    second.fixture.destroy();
+    const third = await createApp();
+    expect(third.compiled.querySelector('.cookie-banner')).toBeNull();
+    expect((third.compiled.querySelector('#city') as HTMLInputElement).value).toBe('Angers, France');
+    expect(loadReport).toHaveBeenLastCalledWith(100, 3, angers);
   });
 });
 

@@ -244,6 +244,12 @@ export class App implements OnInit, OnDestroy {
     this.showCookieConsent.set(false);
   }
 
+  /** Permet de changer d'avis : la réponse est effacée et la question repose. */
+  changeCookieChoice(): void {
+    this.cookieService.resetConsent();
+    this.showCookieConsent.set(true);
+  }
+
   /** L'utilisateur refuse : rien n'est stocké et la question ne se repose plus. */
   declineCookies(): void {
     this.cookieService.setConsent(false);

@@ -83,6 +83,12 @@ export class CookieService {
     this.writeCookie(CookieService.cityKey, JSON.stringify(city));
   }
 
+  /** Oublie la décision et la ville mémorisée : la question sera re-posée à la prochaine visite. */
+  resetConsent(): void {
+    this.deleteCookie(CookieService.consentKey);
+    this.deleteCookie(CookieService.cityKey);
+  }
+
   /** Pose un cookie persistant d'un an, limité à ce site. */
   private writeCookie(name: string, value: string): void {
     document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${CookieService.oneYearSeconds}; path=/; samesite=lax`;

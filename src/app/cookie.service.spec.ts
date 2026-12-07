@@ -50,6 +50,18 @@ describe('CookieService — consentement et ville mémorisée', () => {
     expect(document.cookie).not.toContain('vol-parapente-city');
   });
 
+  it('permet d’oublier la décision pour reposer la question', () => {
+    service.setConsent(true);
+    service.storePreferredCity({ label: 'Angers, France', lat: 47.478, lon: -0.563 });
+
+    service.resetConsent();
+
+    // Ni consentement ni ville ne subsiste : la question sera re-posée.
+    expect(service.hasConsentDecision()).toBe(false);
+    expect(document.cookie).not.toContain('vol-parapente-consent');
+    expect(document.cookie).not.toContain('vol-parapente-city');
+  });
+
   it('ignore une valeur de ville illisible ou incomplète', () => {
     service.setConsent(true);
 
