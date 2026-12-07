@@ -355,3 +355,32 @@ a.name {
     transition: none;
   }
 }
+
+/* Popup de consentement : barre fixe au bas de la page, au-dessus du contenu. */
+.cookie-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 40;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--panel);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+}
+
+.cookie-banner h2 {
+  margin-bottom: 6px;
+}
+
+.cookie-banner p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cookie-actions {
+  display: flex;
+  gap: 8px;
+}

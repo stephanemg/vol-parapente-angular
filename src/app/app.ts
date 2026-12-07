@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormField, form, max, min } from '@angular/forms/signals';
 import { DayForecast, FlightReport, ReferenceCity, SiteResult, Spot } from './vol.models';
+import { CookieService } from './cookie.service';
 import { VolService } from './vol.service';
 
 /**
@@ -20,6 +21,9 @@ import { VolService } from './vol.service';
 export class App implements OnInit, OnDestroy {
   /** Le service injecté s'occupe des API et des règles de vol. */
   private readonly volService = inject(VolService);
+
+  /** Consentement aux cookies et ville mémorisée, conservés un an dans le navigateur. */
+  private readonly cookieService = inject(CookieService);
 
   /** Paramètres de recherche : rayon en km et nombre de jours de prévisions. */
   readonly searchParams = signal({ radiusKm: 100, daysToShow: 3 });
@@ -41,8 +45,13 @@ export class App implements OnInit, OnDestroy {
   readonly statusMessage = signal('Chargement des sites et prévisions…');
   readonly errorMessage = signal('');
 
-  /** Ville de référence du rapport : la saisie exacte prime sur les suggestions. */
-  readonly referenceCity = signal<ReferenceCity>(this.volService.defaultCity);
+  /** Ville de référence du rapport : la ville mémorisée prime, sinon Nantes par défaut. */
+  readonly referenceCity = signal<ReferenceCity>(
+    this.cookieService.getPreferredCity() ?? this.volService.defaultCity,
+  );
+
+  /** Popup de consentement aux cookies : visible tant que l'utilisateur n'a pas répondu. */
+  readonly showCookieConsent = signal(!this.cookieService.hasConsentDecision());
 
   /** Suggestions Nominatim (villes complètes) affichées pendant la recherche. */
   readonly citySuggestions = signal<ReferenceCity[]>([]);
@@ -176,6 +185,8 @@ export class App implements OnInit, OnDestroy {
     }
     // La ville est déjà connue : applyCityQuery() ne relancera pas Nominatim.
     this.referenceCity.set(city);
+    // Avec l'accord cookies, la ville suivra l'utilisateur à sa prochaine visite.
+    this.cookieService.storePreferredCity(city);
     this.citySuggestions.set([]);
     this.isSearchingCities.set(false);
     void this.refresh();
@@ -215,6 +226,8 @@ export class App implements OnInit, OnDestroy {
       }
 
       this.referenceCity.set(city);
+      // La saisie validée devient aussi la ville mémorisée pour les visites à venir.
+      this.cookieService.storePreferredCity(city);
     } catch (error: unknown) {
       // On restaure le dernier nom valide pour que la correction soit facile.
       const input = document.getElementById('city') as HTMLInputElement | null;
@@ -223,6 +236,18 @@ export class App implements OnInit, OnDestroy {
       }
       throw error instanceof Error ? error : new Error('Ville introuvable');
     }
+  }
+
+  /** L'utilisateur accepte : la popup ferme et la ville choisie pourra être mémorisée. */
+  acceptCookies(): void {
+    this.cookieService.setConsent(true);
+    this.showCookieConsent.set(false);
+  }
+
+  /** L'utilisateur refuse : rien n'est stocké et la question ne se repose plus. */
+  declineCookies(): void {
+    this.cookieService.setConsent(false);
+    this.showCookieConsent.set(false);
   }
 
   /** Compte les sites volables sans avertissement « conditions difficiles ». */

@@ -288,6 +288,22 @@
   }
 </main>
 
+<!-- Le consentement est demandé une seule fois ; la réponse est conservée un an. -->
+@if (showCookieConsent()) {
+  <div class="cookie-banner" role="dialog" aria-modal="true" aria-labelledby="cookie-title">
+    <h2 id="cookie-title">Cookies</h2>
+    <p>
+      Ce site conserve votre réponse dans un cookie pendant un an. Si vous acceptez, il
+      mémorise aussi la ville de référence choisie pour précharger vos prévisions dès le
+      prochain accès ; sinon rien n'est stocké et la recherche reste centrée sur Nantes.
+    </p>
+    <div class="cookie-actions">
+      <button type="button" id="cookie-yes" (click)="acceptCookies()">Oui</button>
+      <button type="button" id="cookie-no" (click)="declineCookies()">Non</button>
+    </div>
+  </div>
+}
+
 <!-- Pied de page : copyright et contact (publication publique du site sur GitHub). -->
 <footer class="copyright">
   <p>

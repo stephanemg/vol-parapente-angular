@@ -1,9 +1,20 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { App } from './app';
 import { FlightReport, SiteResult } from './vol.models';
+import { CookieService } from './cookie.service';
 import { SpotsCacheService } from './spots-cache.service';
 import { VolService } from './vol.service';
+
+/** Efface tous les cookies : chaque test repart d'un navigateur vierge. */
+function clearAllCookies(): void {
+  document.cookie.split(';').forEach((pair) => {
+    const name = pair.split('=')[0]?.trim() ?? '';
+    if (name !== '') {
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    }
+  });
+}
 
 describe('App', () => {
   // On remplace l'API réseau pour que le test reste rapide et reproductible.
@@ -32,6 +43,7 @@ describe('App', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearAllCookies();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [{ provide: VolService, useValue: fakeVolService }],
@@ -152,7 +164,119 @@ describe('App', () => {
   });
 });
 
-describe('VolService — règles reprises du script Python', () => {
+describe('App — consentement aux cookies et ville mémorisée', () => {
+  const loadReport = vi.fn();
+  // Rapport vide : seul le comportement des cookies intéresse ces tests.
+  const emptyReport: FlightReport = {
+    radiusKm: 100,
+    daysToShow: 3,
+    now: { y: 2026, m: 12, d: 3, hh: 10, min: 30 },
+    spots: [],
+    results: [],
+    errors: [],
+    isEmpty: true,
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    clearAllCookies();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        {
+          provide: VolService,
+          useValue: {
+            loadReport,
+            searchCities: vi.fn(),
+            defaultCity: { label: 'Nantes', lat: 47.218, lon: -1.554 },
+            formatCurrentTime: () => 'jeu 03/12/2026 10h30',
+            formatWind: (speed?: number | null) => `${speed ?? 'vide'} km/h`,
+            formatForecastWind: (hours: SiteResult['days'][number]['hours']) =>
+              hours.length === 0
+                ? 'vent nul'
+                : `de ${Math.min(...hours.map((hour) => hour.v))} à ${Math.max(
+                    ...hours.map((hour) => hour.v),
+                  )} km/h`,
+            formatOrientations: () => 'N',
+            getWindowAnnotations: () => [],
+            formatWindowDetail: () => '',
+            formatHour: (hour: number) => `${hour}h`,
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  // Crée un composant propre : les cookies posés avant l'appel sont lus au démarrage.
+  async function createApp(): Promise<{
+    fixture: ComponentFixture<App>;
+    compiled: HTMLElement;
+  }> {
+    loadReport.mockResolvedValue(emptyReport);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    return { fixture, compiled: fixture.nativeElement as HTMLElement };
+  }
+
+  it('demande le consentement une seule fois, sans stocker de ville', async () => {
+    const { fixture, compiled } = await createApp();
+
+    // Première visite : la question est posée et rien n'est encore stocké.
+    expect(compiled.querySelector('.cookie-banner')).not.toBeNull();
+    expect(document.cookie).not.toContain('vol-parapente-consent');
+
+    document.getElementById('cookie-yes')?.click();
+    fixture.detectChanges();
+
+    // Le consentement est mémorisé et la bannière disparaît du DOM.
+    expect(new CookieService().getConsent()).toBe('yes');
+    expect(compiled.querySelector('.cookie-banner')).toBeNull();
+    // Sans ville choisie, rien n'est mémorisé.
+    expect(document.cookie).not.toContain('vol-parapente-city');
+
+    // Un rechargement (nouveau composant) ne repose pas la question.
+    fixture.destroy();
+    const again = await createApp();
+    expect(again.compiled.querySelector('.cookie-banner')).toBeNull();
+  });
+
+  it('précharge la ville mémorisée et ne repose pas la question', async () => {
+    // Le visiteur revient avec un consentement et une ville déjà enregistrés.
+    const service = new CookieService();
+    service.setConsent(true);
+    service.storePreferredCity({ label: 'Angers, France', lat: 47.478, lon: -0.563 });
+
+    const { compiled } = await createApp();
+
+    expect(compiled.querySelector('.cookie-banner')).toBeNull(); // déjà consenti.
+    const cityInput = compiled.querySelector<HTMLInputElement>('#city');
+    expect(cityInput?.value).toBe('Angers, France');
+    // La recherche démarre sur la ville mémorisée.
+    expect(loadReport).toHaveBeenCalledWith(
+      100,
+      3,
+      expect.objectContaining({ label: 'Angers, France' }),
+    );
+  });
+
+  it('refuse les cookies sans bloquer le rapport', async () => {
+    const { fixture, compiled } = await createApp();
+
+    document.getElementById('cookie-no')?.click();
+    fixture.detectChanges();
+
+    expect(new CookieService().getConsent()).toBe('no');
+    expect(compiled.querySelector('.cookie-banner')).toBeNull();
+    // Le refus n'empêche pas le rapport : il est chargé sur la ville par défaut.
+    expect(loadReport).toHaveBeenCalledWith(
+      100,
+      3,
+      expect.objectContaining({ label: 'Nantes' }),
+    );
+  });
+});
+
+describe('VolService — règles de calcul du rapport', () => {
   const service = new VolService(new SpotsCacheService());
   const spot = {
     nom: 'Site de test',
@@ -281,6 +405,7 @@ describe('App — lien vers la page SpotAiR du site', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearAllCookies();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -358,6 +483,7 @@ describe('App — animation de chargement des prévisions', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearAllCookies();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [

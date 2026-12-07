@@ -35,9 +35,11 @@ serveur local.
 - `src/app/app.ts` contient l'état de l'écran et les actions du formulaire.
 - `src/app/app.html` décrit l'interface avec les blocs Angular `@if` et `@for`.
 - `src/app/app.css` contient la mise en page des cartes et des sites.
+- `src/app/cookie.service.ts` conserve le consentement aux cookies et, avec lui,
+  la ville de référence mémorisée.
 - `src/app/vol.models.ts` documente la forme des données TypeScript.
-- `src/app/vol.service.ts` traduit les appels SpotAiR/Open-Meteo et les règles
-  météo du script Python.
+- `src/app/vol.service.ts` traduit les appels SpotAiR/Open-Meteo et applique
+  les règles de calcul du rapport.
 - `src/app/app.spec.ts` contient les tests automatiques de règles essentielles.
 - `src/styles.css` définit le thème général clair/sombre et la mise en page
   mobile.

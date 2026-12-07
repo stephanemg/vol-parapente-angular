@@ -781,15 +781,15 @@ export class VolService {
     const longitudeDelta = (radiusKm / (111.32 * Math.cos((lat * Math.PI) / 180))) * 1.05;
 
     return {
-      sud: this.pythonRound(lat - latitudeDelta, 4),
-      nord: this.pythonRound(lat + latitudeDelta, 4),
-      ouest: this.pythonRound(lon - longitudeDelta, 4),
-      est: this.pythonRound(lon + longitudeDelta, 4),
+      sud: this.roundToDigits(lat - latitudeDelta, 4),
+      nord: this.roundToDigits(lat + latitudeDelta, 4),
+      ouest: this.roundToDigits(lon - longitudeDelta, 4),
+      est: this.roundToDigits(lon + longitudeDelta, 4),
     };
   }
 
-  /** Applique l'arrondi utilisé pour les boîtes géographiques. */
-  private pythonRound(value: number, digits: number): number {
+  /** Applique l'arrondi aux décimales demandées pour les boîtes géographiques. */
+  private roundToDigits(value: number, digits: number): number {
     const factor = 10 ** digits;
     return this.roundEven(value * factor) / factor;
   }
@@ -842,7 +842,7 @@ export class VolService {
         continue;
       }
 
-      const groupKey = `${this.pythonRound(latitude, 2)}|${this.pythonRound(longitude, 2)}`;
+      const groupKey = `${this.roundToDigits(latitude, 2)}|${this.roundToDigits(longitude, 2)}`;
       let group = groups.get(groupKey);
       if (!group) {
         group = {
