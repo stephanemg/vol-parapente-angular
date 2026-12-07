@@ -30,7 +30,7 @@ export class VolService {
 
   /** Notices « repli sur le cache » accumulées pendant la construction d'un rapport. */
   private cacheNotices: string[] = [];
-  // Les constantes reprennent les réglages et limites de vol du script Python.
+  // Les réglages et limites de vol utilisés par le service.
   /** Ville de référence par défaut : Nantes (remplaçable dans l'interface). */
   readonly defaultCity: ReferenceCity = { label: 'Nantes', lat: 47.218, lon: -1.554 };
   private readonly windMinimum = 10;
@@ -133,7 +133,7 @@ export class VolService {
         gust: current.gust,
       });
 
-      // Le classement du Python compte les heures volables de demain à J+N.
+      // Le classement retient le nombre d'heures volables, de demain à J+N.
       let goodHours = 0;
       for (const hour of forecast.hours) {
         const dayOffset = this.dateKey(hour) - this.dateKey(now);
@@ -175,7 +175,7 @@ export class VolService {
       });
     }
 
-    // Le plus grand nombre d'heures volables passe en premier, comme dans Python.
+    // Le plus grand nombre d'heures volables passe en premier.
     results.sort((first, second) => second.goodHours - first.goodHours);
 
     return {
@@ -321,7 +321,7 @@ export class VolService {
   }
 
   /**
-   * Convertit les nombres comme le formatage du script Python.
+   * Formate un nombre avec arrondi aux unités les plus proches.
    * La règle spéciale des demi-unités correspond à l'arrondi « ties to even ».
    */
   formatNumber(value: number, digits = 0): string {
@@ -524,7 +524,7 @@ export class VolService {
       return 'site sans nom';
     }
 
-    // L'expansion [...nom] compte les caractères Unicode comme Python len().
+    // L'expansion [...nom] compte chaque caractère Unicode séparément.
     return names
       .slice(1)
       .reduce((best, name) => ([...name].length > [...best].length ? name : best), names[0]);
@@ -569,7 +569,7 @@ export class VolService {
     return windows;
   }
 
-  /** Convertit les degrés en point cardinal après arrondi Python. */
+  /** Convertit les degrés en point cardinal après un arrondi « ties to even ». */
   private roundEven(value: number): number {
     const floor = Math.floor(value);
     const fraction = value - floor;
@@ -657,7 +657,7 @@ export class VolService {
   }
 
   /**
-   * Effectue une requête avec les mêmes trois tentatives et délais que Python.
+   * Effectue la requête avec au plus trois tentatives.
    *
    * AbortController permet d'abandonner une requête qui dépasse le délai de 40 s.
    */
@@ -788,13 +788,13 @@ export class VolService {
     };
   }
 
-  /** Reproduit l'arrondi Python demandé pour les boîtes géographiques. */
+  /** Applique l'arrondi utilisé pour les boîtes géographiques. */
   private pythonRound(value: number, digits: number): number {
     const factor = 10 ** digits;
     return this.roundEven(value * factor) / factor;
   }
 
-  /** Estime la distance en kilomètres, avec la même formule que Python. */
+  /** Estime la distance en kilomètres entre deux coordonnées. */
   private distanceKm(
     firstLat: number,
     firstLon: number,
@@ -897,7 +897,7 @@ export class VolService {
       });
     }
 
-    // Le tri en kilomètres correspond à l'ordre de get_spots() en Python.
+    // Les sites sont triés du plus proche au plus éloigné.
     return spots.sort((first, second) => first.km - second.km);
   }
 
@@ -1029,7 +1029,7 @@ export class VolService {
           name: this.textProperty(beacon, 'nom') ?? 'balise sans nom',
           lat: latitude,
           lon: longitude,
-          // Python considère un champ active non vide comme vrai.
+          // Un champ « active » non vide est considéré comme vrai.
           active: Boolean(beacon['active']),
           reading,
           km: this.roundEven(
@@ -1198,7 +1198,7 @@ export class VolService {
     };
   }
 
-  /** Utilise l'heure Open-Meteo + 30 minutes comme référence locale, comme Python. */
+  /** Utilise l'heure Open-Meteo + 30 minutes comme référence locale. */
   private getLocalReferenceTime(
     forecasts: Array<{ spot: Spot; forecast: SpotForecast }>,
   ): CalendarDate {

@@ -274,7 +274,7 @@ export class App implements OnInit, OnDestroy {
     return this.volService.getWindowAnnotations(hours, spot).join('; ');
   }
 
-  /** Résume le vent d'un créneau, au même format que le rapport Python. */
+  /** Résume le vent d'un créneau, au même format que le rapport. */
   windowWind(hours: DayForecast['hours']): string {
     return this.volService.formatForecastWind(hours);
   }

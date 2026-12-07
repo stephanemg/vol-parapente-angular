@@ -129,7 +129,7 @@ export interface FlightReport {
   isEmpty: boolean;
 }
 
-/** Résultat d'une évaluation selon les règles météo du script Python. */
+/** Résultat d'une évaluation selon les règles météo. */
 export interface FlightEvaluation {
   flyable: boolean;
   reason: string;
