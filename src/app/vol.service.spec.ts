@@ -128,11 +128,11 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('Penestin : OSO/O (247.5° à 270°)', () => {
+  it('Penestin : SO/O (225° à 270°)', () => {
     expectSector(
       'Penestin',
-      makeSpot('Penestin', { override: { label: 'OSO/O', angles: [247.5, 270] } }),
-      247.5,
+      makeSpot('Penestin', { override: { label: 'SO/O', angles: [225, 270] } }),
+      225,
       270,
     );
   });

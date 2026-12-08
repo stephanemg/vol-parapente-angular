@@ -69,7 +69,7 @@ export class VolService {
     'saint michel chef': { label: 'O/ONO', angles: [270, 292.5] },
     chaudefonds: { label: 'N/NE', angles: [0, 45] },
     piquet: { label: 'S/SSO', angles: [180, 202.5] },
-    penestin: { label: 'OSO/O', angles: [247.5, 270] },
+    penestin: { label: 'SO/O', angles: [225, 270] },
     'puy de niermont': { label: 'O/ONO', angles: [270, 292.5] },
   };
 
