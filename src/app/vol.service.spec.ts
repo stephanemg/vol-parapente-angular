@@ -83,12 +83,12 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('Boutinière : SO/OSO (225° à 247.5°)', () => {
+  it('Boutinière : SO/O (225° à 270°)', () => {
     expectSector(
       'Boutinière',
-      makeSpot('Boutinière', { override: { label: 'SO/OSO', angles: [225, 247.5] } }),
+      makeSpot('Boutinière', { override: { label: 'SO/O', angles: [225, 270] } }),
       225,
-      247.5,
+      270,
     );
   });
 

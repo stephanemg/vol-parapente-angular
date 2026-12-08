@@ -63,7 +63,7 @@ export class VolService {
   // Certaines orientations ont été définies manuellement dans le script.
   private readonly orientationOverrides: Record<string, OrientationOverride> = {
     maltiere: { label: 'SSE/S', angles: [157.5, 180] },
-    boutinardiere: { label: 'SO/OSO', angles: [225, 247.5] },
+    boutinardiere: { label: 'SO/O', angles: [225, 270] },
     dolmen: { label: 'SO/O', angles: [225, 270] },
     gohaud: { label: 'O/ONO', angles: [270, 292.5] },
     'saint michel chef': { label: 'O/ONO', angles: [270, 292.5] },
