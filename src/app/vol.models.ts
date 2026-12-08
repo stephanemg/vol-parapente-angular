@@ -15,8 +15,10 @@ export interface JsonObject {
 export interface OrientationOverride {
   /** Texte court utilisé dans l'interface, par exemple « N/NE ». */
   label: string;
-  /** Bornes horaires (début et fin, en sens horaire) du secteur de vent favorable, en degrés. */
+  /** Bornes horaires (début et fin, en sens horaire) du secteur de vent favorable principal, en degrés. */
   angles: readonly number[];
+  /** Secteurs de vent supplémentaires [début°, fin°], pour les sites à plusieurs décollages. */
+  sectors?: Array<readonly number[]>;
 }
 
 /** Une ville de référence pour centrer la recherche : Nantes par défaut, modifiable. */

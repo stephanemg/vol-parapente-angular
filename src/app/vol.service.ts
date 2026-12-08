@@ -71,6 +71,35 @@ export class VolService {
     piquet: { label: 'S/SSO', angles: [180, 202.5] },
     penestin: { label: 'SO/O', angles: [225, 270] },
     'puy de niermont': { label: 'O/ONO', angles: [270, 292.5] },
+    // Sites de la liste fournie par l'utilisateur (Normandie) : SpotAiR diffère de cette référence.
+    landemer: { label: 'NNO/NNE', angles: [335, 25] },
+    bouffay: { label: 'NNO/NNE', angles: [335, 20] },
+    senneville: { label: 'NO/N', angles: [310, 360] },
+    'val st nicolas': { label: 'NO/N', angles: [310, 360] },
+    'vaches noires': { label: 'NO/N', angles: [315, 360] },
+    'deux amants': { label: 'NO/N+O/SO', angles: [315, 360], sectors: [[220, 270]] },
+    vierville: { label: 'N/NE', angles: [0, 45] },
+    tracy: { label: 'N/NE', angles: [0, 40] },
+    osmoy: { label: 'N/NE', angles: [0, 45] },
+    omonville: { label: 'NNE/ENE', angles: [25, 65] },
+    ouilly: { label: 'NNE/ENE', angles: [25, 65] },
+    vernier: { label: 'NNE/ENE', angles: [25, 65] },
+    onglai: { label: 'NNE/ENE', angles: [25, 65] },
+    busnel: { label: 'E/ESE', angles: [85, 115] },
+    londinieres: { label: 'SSE/S', angles: [145, 185] },
+    roquette: { label: 'SSE/S', angles: [150, 180] },
+    heve: { label: 'SO/SSO', angles: [210, 245] },
+    'saint omer': { label: 'S/O', angles: [180, 240], sectors: [[255, 295]] },
+    henouville: { label: 'OSO/SO', angles: [215, 255] },
+    pouquelee: { label: 'OSO/SO', angles: [235, 260] },
+    biville: { label: 'OSO/ONO', angles: [255, 295] },
+    equihen: { label: 'OSO/ONO', angles: [255, 295] },
+    ecalgrain: { label: 'ONO/NNO', angles: [295, 325] },
+    rozel: { label: 'ONO/NNO', angles: [300, 335] },
+    // Absents de SpotAiR : notre version stockée pour anticiper leur éventuelle apparition.
+    landelle: { label: 'N/NE', angles: [0, 45] },
+    jeufosse: { label: 'NNE/ENE', angles: [25, 65] },
+    duclair: { label: 'OSO/SO', angles: [215, 255] },
   };
 
   /**
@@ -1301,13 +1330,23 @@ export class VolService {
       if (angles.length === 0) {
         return [];
       }
-      // Les angles de l'override sont les bornes du secteur favorable.
+      // Les angles de l'override sont les bornes du secteur favorable principal ;
+      // certains sites (plusieurs décollages) ajoutent des secteurs secondaires.
       const start = this.mod(angles[0] ?? 0, 360);
       let end = this.mod(angles[angles.length - 1] ?? 0, 360);
       if (end < start) {
         end += 360;
       }
-      return [[start, end]];
+      const sectors: Array<readonly [number, number]> = [[start, end]];
+      for (const extra of spot.override.sectors ?? []) {
+        let s = this.mod(extra[0] ?? 0, 360);
+        let e = this.mod(extra[extra.length - 1] ?? 0, 360);
+        if (e < s) {
+          e += 360;
+        }
+        sectors.push([s, e]);
+      }
+      return sectors;
     }
 
     const mask = spot.orientations ?? 0;
