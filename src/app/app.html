@@ -130,16 +130,15 @@
             </div>
 
             <div class="details">
-              {{ formatWind(result.speed, result.direction, result.gust) }}
-              ({{ result.source }}) —
               @if (!result.flyable) {
-                {{ result.reason }}
+                {{ result.reason }} —
               } @else if (result.reason === 'conditions OK') {
-                volable
+                volable —
               } @else {
-                <!-- Volable avec avertissement : mis en valeur comme dans les prévisions. -->
-                <span class="warning">{{ result.reason }}</span>
+                <!-- Comme sur les prévisions, l'indication précède la mesure. -->
+                <span class="warning">{{ result.reason }}</span> —
               }
+              {{ formatWind(result.speed, result.direction, result.gust) }} ({{ result.source }})
             </div>
           </article>
         }

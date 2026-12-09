@@ -224,6 +224,15 @@ describe('App', () => {
     // Non volable : la raison reste affichée sans mise en valeur.
     expect(sites[2]?.textContent).toContain('vent trop fort (40 km/h)');
     expect(sites[2]?.querySelector('.warning')).toBeNull();
+
+    // Comme sur les prévisions, l'indication précède la mesure du vent.
+    const detailsTexts = sites.map((site) => site.querySelector('.details')?.textContent ?? '');
+    for (const [status, index] of [['volable', 0], ['vent faible', 1], ['vent trop fort', 2]] as const) {
+      const text = detailsTexts[index] ?? '';
+      expect(text.indexOf(status)).toBeGreaterThanOrEqual(0);
+      // « vent de test » est la mesure produite par le double du service.
+      expect(text.indexOf(status)).toBeLessThan(text.indexOf('vent de test'));
+    }
   });
 });
 
