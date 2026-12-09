@@ -92,12 +92,12 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('Dolmen : SO/O (225° à 270°)', () => {
+  it('Dolmen : SO/SSE (157.5° à 225°)', () => {
     expectSector(
       'Dolmen',
-      makeSpot('Dolmen', { override: { label: 'SO/O', angles: [225, 270] } }),
+      makeSpot('Dolmen', { override: { label: 'SO/SSE', angles: [157.5, 225] } }),
+      157.5,
       225,
-      270,
     );
   });
 
