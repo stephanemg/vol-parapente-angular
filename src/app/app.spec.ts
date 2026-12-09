@@ -375,6 +375,11 @@ describe('VolService — règles de calcul du rapport', () => {
     expect(service.evaluateMoment(9, 0, { ...spot, gust: 10 }).reason).toBe(
       'vent trop faible (9 km/h)',
     );
+    // De 10 à 15 km/h : volable mais signalé « vent faible » ; à 15 km/h, conditions OK.
+    const weakWind = service.evaluateMoment(12, 0, { ...spot, gust: 16 });
+    expect(weakWind.flyable).toBe(true);
+    expect(weakWind.reason).toContain('vent faible');
+    expect(service.evaluateMoment(15, 0, { ...spot, gust: 20 }).reason).toBe('conditions OK');
     expect(service.evaluateMoment(10, 0, { ...spot, gust: 20 }).flyable).toBe(true);
     expect(service.evaluateMoment(10, 0, { ...spot, gust: 21 }).reason).toContain(
       'rafales trop irrégulières',

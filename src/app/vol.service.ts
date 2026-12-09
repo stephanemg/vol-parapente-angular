@@ -34,6 +34,8 @@ export class VolService {
   /** Ville de référence par défaut : Nantes (remplaçable dans l'interface). */
   readonly defaultCity: ReferenceCity = { label: 'Nantes', lat: 47.218, lon: -1.554 };
   private readonly windMinimum = 10;
+  /** Vent au-dessous duquel le vol reste autorisé mais signalé « vent faible ». */
+  private readonly windWeakThreshold = 15;
   private readonly windDifficult = 25;
   private readonly windMaximum = 30;
   private readonly gustMaximum = 30;
@@ -454,11 +456,15 @@ export class VolService {
     return this.dayLabel(date, now);
   }
 
-  /** Résume les avertissements d'une période (difficile, orientation limite). */
+  /** Résume les avertissements d'une période (difficile, vent faible, orientation limite). */
   getWindowAnnotations(hours: WindHour[], spot: Spot): string[] {
     const annotations: string[] = [];
     if (hours.some((hour) => hour.v >= this.windDifficult)) {
       annotations.push('conditions difficiles');
+    }
+    // Une fenêtre ne contient que des heures volables : le minimum de vent est déjà garanti.
+    if (hours.some((hour) => hour.v < this.windWeakThreshold)) {
+      annotations.push('vent faible');
     }
     if (hours.some((hour) => this.orientationExceedsSector(hour.dir, spot))) {
       annotations.push('orientation limite');
@@ -527,6 +533,10 @@ export class VolService {
     const reasons: string[] = [];
     if (speed >= this.windDifficult) {
       reasons.push('conditions difficiles');
+    }
+    // Entre le minimum de vol et 15 km/h, le site reste volable mais est signalé.
+    if (speed < this.windWeakThreshold) {
+      reasons.push('vent faible');
     }
     if (orientationInMargin) {
       reasons.push('orientation limite');
