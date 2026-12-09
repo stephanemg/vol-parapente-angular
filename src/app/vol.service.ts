@@ -37,8 +37,10 @@ export class VolService {
   /** Vent au-dessous duquel le vol reste autorisé mais signalé « vent faible ». */
   private readonly windWeakThreshold = 15;
   private readonly windDifficult = 25;
-  private readonly windMaximum = 30;
-  private readonly gustMaximum = 30;
+  /** Vent maximum autorisé : non volable au-delà (« vent trop fort »). */
+  private readonly windMaximum = 35;
+  /** Plafond des rafales ; l'écart maximal au vent moyen reste gouverné par gustSpreadMaximum. */
+  private readonly gustMaximum = 40;
   private readonly gustSpreadMaximum = 10;
   /** Marge tolérée en degrés de part et d'autre des orientations idéales (« orientation limite »). */
   private readonly orientationMargin = 10;

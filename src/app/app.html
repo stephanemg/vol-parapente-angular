@@ -132,7 +132,14 @@
             <div class="details">
               {{ formatWind(result.speed, result.direction, result.gust) }}
               ({{ result.source }}) —
-              {{ result.reason === 'conditions OK' ? 'volable' : result.reason }}
+              @if (!result.flyable) {
+                {{ result.reason }}
+              } @else if (result.reason === 'conditions OK') {
+                volable
+              } @else {
+                <!-- Volable avec avertissement : mis en valeur comme dans les prévisions. -->
+                <span class="warning">{{ result.reason }}</span>
+              }
             </div>
           </article>
         }
@@ -278,10 +285,11 @@
         <h2>SOURCES ET RÈGLES</h2>
         <p class="footer">
           Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
-          : vent 10-30 km/h (« vent faible » de 10 à 15, difficiles de 25 à 30), rafales <= 30 km/h,
-          écart <= 10 km/h et direction favorable ; marge tolérée de 10° de part et d'autre des
-          secteurs avec avertissement, non volable au-delà. Recherche centrée sur la ville indiquée
-          (Nantes par défaut). Rafales inconnues : non évalué. Sites treuil exclus.
+          : vent 10-35 km/h (« vent faible » de 10 à 15, « conditions difficiles » de 25 à 35),
+          non volable au-dessus de 35 ; rafales <= 40 km/h, écart <= 10 km/h et direction favorable ;
+          marge tolérée de 10° de part et d'autre des secteurs avec avertissement, non volable
+          au-delà. Recherche centrée sur la ville indiquée (Nantes par défaut). Rafales inconnues :
+          non évalué. Sites treuil exclus.
         </p>
       </section>
     }

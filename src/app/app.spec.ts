@@ -162,6 +162,69 @@ describe('App', () => {
     expect(forecastText).toContain('11 km/h');
     expect(forecastText).toContain('23 km/h');
   });
+
+  it('met en valeur les sites volables avec avertissement dans « En ce moment »', async () => {
+    const makeResult = (name: string, flyable: boolean, reason: string): SiteResult => ({
+      spot: {
+        nom: name,
+        lat: 47.218,
+        lon: -1.554,
+        km: 10,
+        url: null,
+        orientations: 1,
+        niveau: '',
+        override: null,
+      },
+      forecast: {
+        nowTime: null,
+        currentSpeed: 20,
+        currentDirection: 0,
+        currentGust: 25,
+        hours: [],
+        sunDays: [],
+      },
+      flyable,
+      reason,
+      speed: 20,
+      direction: 0,
+      gust: 25,
+      source: 'Open-Meteo',
+      goodHours: 0,
+      days: [
+        { date: { y: 2026, m: 12, d: 4 }, label: 'Demain', hours: [], windows: [] },
+      ],
+    });
+    fakeVolService.loadReport.mockResolvedValue({
+      ...fakeReport,
+      isEmpty: false,
+      results: [
+        makeResult('Site OK', true, 'conditions OK'),
+        makeResult('Site limité', true, 'vent faible'),
+        makeResult('Site refusé', false, 'vent trop fort (40 km/h)'),
+      ],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    // La chaîne async de refresh() se termine sur des microtâches : un tick macrotâche +
+    // une détection forcée figent le DOM final.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    const sites = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('main > section.card')[0].querySelectorAll('.site'),
+    );
+    expect(sites.length).toBe(3);
+    // Sans avertissement : le texte « volable » reste neutre.
+    expect(sites[0]?.textContent).toContain('volable');
+    expect(sites[0]?.querySelector('.warning')).toBeNull();
+    // Volable avec avertissement : l'indication est soulignée comme dans les prévisions.
+    const warning = sites[1]?.querySelector('.warning');
+    expect(warning?.textContent).toBe('vent faible');
+    // Non volable : la raison reste affichée sans mise en valeur.
+    expect(sites[2]?.textContent).toContain('vent trop fort (40 km/h)');
+    expect(sites[2]?.querySelector('.warning')).toBeNull();
+  });
 });
 
 describe('App — consentement aux cookies et ville mémorisée', () => {
@@ -387,6 +450,13 @@ describe('VolService — règles de calcul du rapport', () => {
     expect(service.evaluateMoment(30, 0, { ...spot, gust: 30 }).reason).toBe(
       'conditions difficiles',
     );
+    // La bande difficile s'étend jusqu'à 35 km/h ; au-delà le site est non volable.
+    const strongWind = service.evaluateMoment(35, 0, { ...spot, gust: 40 });
+    expect(strongWind.flyable).toBe(true);
+    expect(strongWind.reason).toContain('conditions difficiles');
+    const tooStrong = service.evaluateMoment(36, 0, { ...spot, gust: 42 });
+    expect(tooStrong.flyable).toBe(false);
+    expect(tooStrong.reason).toContain('vent trop fort');
   });
 
   it('ne forme une fenêtre qu’avec deux heures consécutives volables', () => {
