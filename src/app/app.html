@@ -144,21 +144,15 @@
         }
       </section>
 
-      <!-- Les journées commencent aujourd'hui; chaque journée donne un badge par site. -->
+      <!-- Première carte de prévisions : aujourd'hui uniquement -->
       <section class="card">
-        <h2>
-          @if (data.daysToShow === 1) {
-            PRÉVISIONS — AUJOURD'HUI À DEMAIN
-          } @else {
-            PRÉVISIONS — AUJOURD'HUI À J+{{ data.daysToShow }}
-          }
-        </h2>
+        <h2>PRÉVISIONS — AUJOURD'HUI</h2>
 
-        @for (day of displayedDays(); track $index) {
+        @if (displayedDays().length > 0) {
           <!-- On garde l'indice du jour avant la boucle interne des sites. -->
-          @let dayIndex = $index;
+          @let dayIndex = 0;
           <section class="day">
-            <h3>{{ day.label }}</h3>
+            <h3>{{ displayedDays()[dayIndex].label }}</h3>
 
             @for (result of data.results; track result.spot.nom + result.spot.km) {
               <!-- Le nom et la distance sont répétés pour lire la page sur téléphone. -->
@@ -201,6 +195,60 @@
           </section>
         }
       </section>
+
+      <!-- Deuxième carte de prévisions : les jours suivants -->
+      @if (upcomingDays().length > 0) {
+        <section class="card">
+          <h2>PRÉVISIONS — JOURS SUIVANTS</h2>
+
+          @for (day of upcomingDays(); track $index) {
+            <!-- On ajuste l'indice pour le bon jour dans data.results -->
+            @let dayIndex = $index + 1;
+            <section class="day">
+              <h3>{{ day.label }}</h3>
+
+              @for (result of data.results; track result.spot.nom + result.spot.km) {
+                <!-- Le nom et la distance sont répétés pour lire la page sur téléphone. -->
+                <!-- Chaque site a ses propres heures météo pour cette même journée. -->
+                @let siteDay = result.days[dayIndex];
+                <article class="site">
+                  <div class="site-title">
+                    <span class="distance">{{ result.spot.km }} km</span>
+                    <!-- Le lien ouvre la page SpotAiR du site ; il reste dans l'onglet pour pouvoir revenir. -->
+                    @if (result.spot.url; as spotUrl) {
+                      <a class="name" [href]="spotUrl">{{ result.spot.nom }}</a>
+                    } @else {
+                      <span class="name">{{ result.spot.nom }}</span>
+                    }
+                    <span class="badge" [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)">
+                      {{ forecastBadge(siteDay, result.spot) }}
+                    </span>
+                  </div>
+
+                  @if (siteDay.windows.length === 0) {
+                    <div class="empty">
+                      aucun créneau (>= 1 h) · journée :
+                      {{ formatForecastWind(siteDay) }}
+                    </div>
+                  } @else {
+                    @for (window of siteDay.windows; track $index) {
+                      <div class="window">
+                        <span class="period">{{ windowPeriod(window) }}</span>
+                        @if (windowAnnotations(window, result.spot); as annotations) {
+                          @if (annotations) {
+                            <span class="warning">{{ annotations }}</span>
+                          }
+                        }
+                        <span class="wind">{{ windowWind(window) }}</span>
+                      </div>
+                    }
+                  }
+                </article>
+              }
+            </section>
+          }
+        </section>
+      }
 
       <!-- Cette carte conserve le détail par site de la version HTML d'origine. -->
       <section class="card">

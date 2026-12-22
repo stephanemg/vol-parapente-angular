@@ -289,6 +289,13 @@ export class App implements OnInit, OnDestroy {
     return this.report()?.results[0]?.days ?? [];
   }
 
+  /** Les journées suivantes (à partir de demain), pour affichage séparé. */
+  upcomingDays(): DayForecast[] {
+    const days = this.displayedDays();
+    // Retourner tous les jours sauf le premier (aujourd'hui)
+    return days.slice(1);
+  }
+
   /** Produit l'étiquette horaire de début et de fin d'un créneau. */
   windowPeriod(hours: DayForecast['hours']): string {
     const first = hours[0];
