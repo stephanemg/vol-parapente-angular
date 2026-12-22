@@ -110,8 +110,8 @@ export class VolService {
    * Récupère les sites, balises et prévisions.
    *
    * Le rayon est la distance maximale depuis la ville de référence choisie.
-   * Les prévisions affichées commencent demain et couvrent le nombre de jours
-   * choisi dans l'interface.
+   * Les prévisions affichées commencent aujourd'hui et couvrent le nombre de jours
+   * choisi dans l'interface, jusqu'à J+N inclus.
    */
   async loadReport(
     radiusKm: number,
@@ -166,14 +166,15 @@ export class VolService {
         gust: current.gust,
       });
 
-      // Le classement retient le nombre d'heures volables, de demain à J+N.
+      // Le classement retient les heures volables restantes, d'aujourd'hui à J+N :
+      // la journée en cours ne compte que ce qui reste à venir.
       let goodHours = 0;
       for (const hour of forecast.hours) {
         const dayOffset = this.dateKey(hour) - this.dateKey(now);
         if (dayOffset > daysToShow) {
           break;
         }
-        if (dayOffset < 1) {
+        if (!this.isUpcomingHour(hour, now)) {
           continue;
         }
         if (this.evaluateMoment(hour.v, hour.dir, { ...spot, gust: hour.gust }).flyable) {
@@ -181,11 +182,13 @@ export class VolService {
         }
       }
 
-      // Le jour zéro (aujourd'hui) est volontairement absent de cette liste.
+      // La liste commence aujourd'hui puis couvre les N jours suivants.
       const days: DayForecast[] = [];
-      for (let offset = 1; offset <= daysToShow; offset += 1) {
+      for (let offset = 0; offset <= daysToShow; offset += 1) {
         const date = this.addDays(now, offset);
-        const hours = forecast.hours.filter((hour) => this.sameDay(hour, date));
+        const hours = forecast.hours.filter(
+          (hour) => this.sameDay(hour, date) && this.isUpcomingHour(hour, now),
+        );
         days.push({
           date,
           label: this.dayLabel(date, now),
@@ -650,6 +653,16 @@ export class VolService {
     return first.y === second.y && first.m === second.m && first.d === second.d;
   }
 
+  /** Indique si une heure reste à venir : journées suivantes, ou aujourd'hui après l'heure courante. */
+  private isUpcomingHour(hour: WindHour, now: CalendarDate): boolean {
+    const dayOffset = this.dateKey(hour) - this.dateKey(now);
+    if (dayOffset > 0) {
+      return true;
+    }
+    // Journée en cours : seules les heures non encore passées sont retenues.
+    return dayOffset === 0 && hour.hh >= (now.hh ?? 0);
+  }
+
   /** Fabrique le libellé français « Demain » ou « sam 05/12 ». */
   private dayLabel(date: CalendarDate, now: CalendarDate): string {
     const offset = this.dateKey(date) - this.dateKey(now);
@@ -1101,7 +1114,7 @@ export class VolService {
     };
   }
 
-  /** Récupère le vent prévisionnel horaire d'un site sur quatre jours. */
+  /** Récupère le vent prévisionnel horaire d'un site, d'aujourd'hui inclus jusqu'à J+3. */
   private async getForecast(spot: Spot): Promise<SpotForecast> {
     const parameters = new URLSearchParams({
       latitude: String(spot.lat),

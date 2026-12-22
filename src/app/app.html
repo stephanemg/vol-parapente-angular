@@ -144,13 +144,13 @@
         }
       </section>
 
-      <!-- Les jours commencent demain; chaque journée donne un badge par site. -->
+      <!-- Les journées commencent aujourd'hui; chaque journée donne un badge par site. -->
       <section class="card">
         <h2>
           @if (data.daysToShow === 1) {
-            PRÉVISIONS — DEMAIN
+            PRÉVISIONS — AUJOURD'HUI À DEMAIN
           } @else {
-            PRÉVISIONS — J+1 À J+{{ data.daysToShow }}
+            PRÉVISIONS — AUJOURD'HUI À J+{{ data.daysToShow }}
           }
         </h2>
 

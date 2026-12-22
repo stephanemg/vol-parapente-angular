@@ -622,3 +622,106 @@ describe('VolService — ville de référence', () => {
     expect(spotairBodies.some((body) => body.includes('nord=48.'))).toBe(true);
   });
 });
+
+/** Réponse Open-Meteo : vent idéal au nord (15 km/h, rafales 20) pour chaque heure demandée. */
+function openMeteoFlyable(currentTime: string | null, times: string[]): string {
+  return JSON.stringify({
+    current: { time: currentTime },
+    hourly: {
+      time: times,
+      wind_speed_10m: times.map(() => 15),
+      wind_direction_10m: times.map(() => 0),
+      wind_gusts_10m: times.map(() => 20),
+    },
+    daily: {
+      time: [], // Pas de lever/coucher dans ce test.
+      sunrise: [],
+      sunset: [],
+    },
+  });
+}
+
+/** Liste les heures ISO d'une journée civile donnée (8 h et 9 h par défaut). */
+function dayHours(dateKey: string, hours: number[] = [8, 9]): string[] {
+  return hours.map((hh) => `${dateKey}T${String(hh).padStart(2, '0')}:00`);
+}
+
+describe('VolService — prévisions de J à J+N', () => {
+  /** Réponse simulée de bootdata.js.php : les clés API publiques SpotAiR. */
+  const bootdata = `var apiKeys=${JSON.stringify({ spots: 'cles-spots-test', balises: 'cles-balises-test' })};`;
+
+  /** Réponse simulée de spots-get.php ; un site parapente près de Nantes (rayon 150 km). */
+  const spotsResponse = JSON.stringify({
+    code: '200',
+    msg: '',
+    data: [
+      {
+        id: 12345,
+        type: 1, // Bit parapente posé ; bit treuil absent.
+        orientations: 1, // Masque secteur nord : vent de 0° idéal pour ce site.
+        noms: { fr: 'Chaudefonds' },
+        latitude: 47.56,
+        longitude: -1.55, // Près de Nantes (47.218, -1.554) : ~35 km.
+      },
+    ],
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("commence aujourd'hui et écarte les heures déjà passées", async () => {
+    // now = 10 h 30 + 30 min de décalage → 11 h : seules les heures 11 et 12 restent.
+    const times = [...dayHours('2026-12-03', [9, 10, 11]), ...dayHours('2026-12-04', [8])];
+    stubNetworkForDays(bootdata, spotsResponse, openMeteoFlyable('2026-12-03T10:30', times));
+
+    const report = await new VolService(new SpotsCacheService()).loadReport(150, 1);
+    expect(report.errors).toEqual([]);
+    const result = report.results[0];
+
+    expect(result.days.map((day) => day.label)).toEqual(["Aujourd'hui", 'Demain']);
+    // Aujourd'hui ne montre que les heures restantes de la journée.
+    expect(result.days[0].hours.map((hour) => hour.hh)).toEqual([11]);
+    expect(result.days[1].hours.map((hour) => hour.hh)).toEqual([8]);
+    // Classement : 1 heure restante aujourd'hui + 1 demain = 2 heures volables.
+    expect(result.goodHours).toBe(2);
+  });
+
+  it("couvre jusqu'à J+N inclus quand N journées sont demandées", async () => {
+    // now = 07 h 30 : toutes les heures de la journée en cours restent à venir.
+    const times = [
+      ...dayHours('2026-12-03'),
+      ...dayHours('2026-12-04'),
+      ...dayHours('2026-12-05'),
+      ...dayHours('2026-12-06'),
+      // Au-delà de l'horizon J+3 : cette journée ne doit rien influencer.
+      ...dayHours('2026-12-07'),
+    ];
+    stubNetworkForDays(bootdata, spotsResponse, openMeteoFlyable('2026-12-03T07:00', times));
+
+    const report = await new VolService(new SpotsCacheService()).loadReport(150, 3);
+    const result = report.results[0];
+
+    expect(result.days.map((day) => day.date.d)).toEqual([3, 4, 5, 6]);
+    // J et J+1 à J+3 : 2 heures volables par journée, soit 8 au total.
+    expect(result.goodHours).toBe(8);
+  });
+});
+
+/** Simule les réponses réseau pour les tests de jours multiples. */
+function stubNetworkForDays(bootdata: string, spotsResponse: string, openMeteoBody = '{}'): void {
+  vi.stubGlobal('fetch', (input: unknown) => {
+    const url = String(input);
+    if (url.includes('bootdata')) {
+      return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdata) });
+    }
+    // Les sites parapente viennent de spots-get.php.
+    if (url.includes('spots-get')) {
+      return Promise.resolve({ ok: true, text: () => Promise.resolve(spotsResponse) });
+    }
+    // Les balises météo SpotAiR restent vides dans ces tests.
+    const emptyEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
+    if (url.includes('releves-get')) {
+      return Promise.resolve({ ok: true, text: () => Promise.resolve(emptyEnvelope) });
+    }
+    return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteoBody) });
+  });
+}
