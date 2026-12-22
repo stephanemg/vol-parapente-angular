@@ -106,6 +106,62 @@
     @if (data.isEmpty) {
       <div class="error">Aucun spot de relief à retenir dans le rayon demandé.</div>
     } @else {
+      <!-- Panneau du graphe horaire : affiché uniquement quand un site l'a demandé. -->
+      @if (chartResult(); as chartSite) {
+        <section class="card chart-panel" id="chart-panel">
+          <h2>GRAPHE — {{ chartSite.spot.nom }}</h2>
+          <div class="site-title">
+            <span class="distance">{{ chartSite.spot.km }} km</span>
+            @if (chartSite.spot.url; as spotUrl) {
+              <a class="name" [href]="spotUrl">{{ chartSite.spot.nom }}</a>
+            } @else {
+              <span class="name">{{ chartSite.spot.nom }}</span>
+            }
+            <button type="button" id="chart-close" class="chart-link" (click)="closeChart()">
+              Fermer
+            </button>
+          </div>
+
+          <!-- repère d'échelle : trait horizontal au sommet = plus grande valeur affichée -->
+          <div class="chart">
+            <span class="chart-scale">{{ chartScale() }} km/h</span>
+
+            @for (point of chartPoints(); track $index) {
+              <div class="chart-col" [class.is-obs]="point.isObs" [title]="chartTitle(point)">
+                <!-- étiquette du jour quand il en ouvre un nouveau -->
+                @if (point.dayLabel; as dayName) {
+                  <span class="chart-day">{{ dayName }}</span>
+                }
+                <!-- zone de dessin : la barre s'élève depuis le bas, jusqu'à 100 % de l'échelle -->
+                <div class="chart-plot">
+                  <div
+                    class="chart-bar {{ point.status }}"
+                    [style.height.%]="chartBarHeight(point)"
+                  ></div>
+                  @if (point.gust !== null && chartGustHeight(point) > 0) {
+                    <!-- trait des rafales : positionné sur l'échelle, au-dessus de la barre -->
+                    <span class="chart-gust" [style.bottom.%]="chartGustHeight(point)"></span>
+                  }
+                </div>
+                <span class="chart-hour">{{ point.hourLabel }}</span>
+              </div>
+            }
+          </div>
+
+          <p class="muted">
+            Barre : vent moyen · trait : rafales. Vert = volable, orange = limite ou difficile,
+            rouge = non volable. « obs » = relevé en direct, le reste vient des prévisions
+            Open-Meteo. Survolez une colonne pour le détail.
+          </p>
+
+          <div class="chart-legend" aria-hidden="true">
+            <span><i class="swatch ok"></i> volable</span>
+            <span><i class="swatch difficult"></i> limite / difficile</span>
+            <span><i class="swatch no"></i> non volable</span>
+          </div>
+        </section>
+      }
+
       <!-- Première carte : relevés en direct d'une balise ou d'Open-Meteo. -->
       <section class="card">
         <h2>
@@ -124,6 +180,8 @@
               } @else {
                 <span class="name">{{ result.spot.nom }}</span>
               }
+              <!-- Le lien ouvre le graphe horaire des observations et prévisions du site. -->
+              <button type="button" class="chart-link" (click)="openChart(result)">Graphe</button>
               <span class="badge" [class]="'badge ' + currentBadgeClass(result)">
                 {{ currentBadge(result) }}
               </span>
@@ -167,6 +225,10 @@
                   } @else {
                     <span class="name">{{ result.spot.nom }}</span>
                   }
+                  <!-- Le lien ouvre le graphe horaire du site pour aujourd'hui. -->
+                  <button type="button" class="chart-link" (click)="openChart(result)">
+                    Graphe
+                  </button>
                   <span class="badge" [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)">
                     {{ forecastBadge(siteDay, result.spot) }}
                   </span>
@@ -220,7 +282,14 @@
                     } @else {
                       <span class="name">{{ result.spot.nom }}</span>
                     }
-                    <span class="badge" [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)">
+                    <!-- Le lien ouvre le graphe horaire du site pour ce jour. -->
+                    <button type="button" class="chart-link" (click)="openChart(result)">
+                      Graphe
+                    </button>
+                    <span
+                      class="badge"
+                      [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)"
+                    >
                       {{ forecastBadge(siteDay, result.spot) }}
                     </span>
                   </div>
@@ -322,6 +391,12 @@
             } @else {
               <span class="name">{{ spot.nom }}</span>
             }
+            <!-- Le lien ouvre le graphe du site ; openChartForSpot retrouve son résultat complet. -->
+            @if (data.results.some((candidate) => candidate.spot === spot)) {
+              <button type="button" class="chart-link" (click)="openChartForSpot(spot)">
+                Graphe
+              </button>
+            }
             <span class="orientation">{{ formatOrientations(spot) }}</span>
           </div>
         }
@@ -332,8 +407,8 @@
         <h2>SOURCES ET RÈGLES</h2>
         <p class="footer">
           Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
-          : vent 10-35 km/h (« vent faible » de 10 à 15, « conditions difficiles » de 25 à 35),
-          non volable au-dessus de 35 ; rafales <= 40 km/h, écart <= 10 km/h et direction favorable ;
+          : vent 10-35 km/h (« vent faible » de 10 à 15, « conditions difficiles » de 25 à 35), non
+          volable au-dessus de 35 ; rafales <= 40 km/h, écart <= 10 km/h et direction favorable ;
           marge tolérée de 10° de part et d'autre des secteurs avec avertissement, non volable
           au-delà. Recherche centrée sur la ville indiquée (Nantes par défaut). Rafales inconnues :
           non évalué. Sites treuil exclus.
@@ -348,9 +423,9 @@
   <div class="cookie-banner" role="dialog" aria-modal="true" aria-labelledby="cookie-title">
     <h2 id="cookie-title">Cookies</h2>
     <p>
-      Ce site conserve votre réponse dans un cookie pendant un an. Si vous acceptez, il
-      mémorise aussi la ville de référence choisie pour précharger vos prévisions dès le
-      prochain accès ; sinon rien n'est stocké et la recherche reste centrée sur Nantes.
+      Ce site conserve votre réponse dans un cookie pendant un an. Si vous acceptez, il mémorise
+      aussi la ville de référence choisie pour précharger vos prévisions dès le prochain accès ;
+      sinon rien n'est stocké et la recherche reste centrée sur Nantes.
     </p>
     <div class="cookie-actions">
       <button type="button" id="cookie-yes" (click)="acceptCookies()">Oui</button>

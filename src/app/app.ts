@@ -1,8 +1,30 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormField, form, max, min } from '@angular/forms/signals';
-import { DayForecast, FlightReport, ReferenceCity, SiteResult, Spot } from './vol.models';
+import {
+  DayForecast,
+  FlightEvaluation,
+  FlightReport,
+  ReferenceCity,
+  SiteResult,
+  Spot,
+} from './vol.models';
 import { CookieService } from './cookie.service';
 import { VolService } from './vol.service';
+
+/** Un point du graphe horaire : relevé observé puis heure de prévision. */
+interface ChartPoint {
+  /** Heure affichée (« 14h ») ou « obs » pour le relevé courant. */
+  hourLabel: string;
+  /** Nom du jour quand ce point en ouvre un nouveau ; sinon null. */
+  dayLabel: string | null;
+  v: number | null;
+  gust: number | null;
+  dir: number | null;
+  /** Couleur de la barre : vert OK, orange limite/difficile, rouge non volable. */
+  status: 'ok' | 'difficult' | 'no';
+  /** Vrai pour le relevé d'observation, distinct des heures de prévision. */
+  isObs: boolean;
+}
 
 /**
  * Le composant racine relie les champs de l'écran au service météo.
@@ -58,6 +80,131 @@ export class App implements OnInit, OnDestroy {
 
   /** Vrai entre le début d'une frappe et la fin de la recherche Nominatim. */
   readonly isSearchingCities = signal(false);
+
+  /** Site dont le panneau « Graphe » est ouvert ; null quand il est fermé. */
+  readonly chartResult = signal<SiteResult | null>(null);
+
+  /**
+   * Points du graphe : d'abord le relevé courant, puis chaque heure de prévision
+   * dans l'horizon affiché, colorée selon les mêmes règles que les badges.
+   */
+  readonly chartPoints = computed<ChartPoint[]>(() => {
+    const result = this.chartResult();
+    if (result === null) {
+      return [];
+    }
+
+    const points: ChartPoint[] = [
+      {
+        hourLabel: 'obs',
+        dayLabel: null,
+        v: result.speed,
+        gust: result.gust,
+        dir: result.direction,
+        status: this.chartStatus(
+          this.volService.evaluateMoment(result.speed, result.direction, {
+            ...result.spot,
+            gust: result.gust,
+          }),
+        ),
+        isObs: true,
+      },
+    ];
+
+    for (const day of result.days) {
+      let first = true;
+      for (const hour of day.hours) {
+        points.push({
+          hourLabel: this.volService.formatHour(hour.hh),
+          dayLabel: first ? day.label : null,
+          v: hour.v,
+          gust: hour.gust,
+          dir: hour.dir,
+          status: this.chartStatus(
+            this.volService.evaluateMoment(hour.v, hour.dir, { ...result.spot, gust: hour.gust }),
+          ),
+          isObs: false,
+        });
+        first = false;
+      }
+    }
+
+    return points;
+  });
+
+  /** Échelle du graphe : plus grand vent ou rafale visible, arrondie à 5 km/h près. */
+  readonly chartScale = computed(() => {
+    let max = 0;
+    for (const point of this.chartPoints()) {
+      max = Math.max(max, point.v ?? 0, point.gust ?? 0);
+    }
+    return Math.max(10, Math.ceil(max / 5) * 5);
+  });
+
+  /** Ouvre le panneau du graphe horaire pour un site. */
+  openChart(result: SiteResult): void {
+    this.chartResult.set(result);
+    this.scrollToChart();
+  }
+
+  /** Ferme le panneau du graphe horaire. */
+  closeChart(): void {
+    this.chartResult.set(null);
+  }
+
+  /** Ouvre le graphe d'un site listé sans résultat complet (carte des orientations). */
+  openChartForSpot(spot: Spot): void {
+    const result = this.report()?.results.find((candidate) => candidate.spot === spot);
+    if (result !== undefined) {
+      this.chartResult.set(result);
+      this.scrollToChart();
+    }
+  }
+
+  /**
+   * Amène le panneau sous les yeux : il est rendu en haut des résultats,
+   * alors qu'on clique souvent depuis une carte plus bas dans la page.
+   */
+  private scrollToChart(): void {
+    setTimeout(() => {
+      document
+        .getElementById('chart-panel')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }
+
+  /** Hauteur d'une barre de vent, en pourcentage de l'échelle du graphe. */
+  chartBarHeight(point: ChartPoint): number {
+    if (point.v === null || point.v <= 0) {
+      return 2;
+    }
+    return Math.max(2, Math.round((point.v / this.chartScale()) * 100));
+  }
+
+  /** Position du trait de rafale, en pourcentage de l'échelle du graphe. */
+  chartGustHeight(point: ChartPoint): number {
+    if (point.gust === null) {
+      return 0;
+    }
+    return Math.round((point.gust / this.chartScale()) * 100);
+  }
+
+  /** Résumé texte d'une colonne du graphe, affiché en info-bulle native. */
+  chartTitle(point: ChartPoint): string {
+    const speed = point.v === null ? 'vent inconnu' : `${point.v} km/h`;
+    const gust = point.gust === null ? 'rafales inconnues' : `rafales ${point.gust} km/h`;
+    const dir = point.dir === null ? 'direction inconnue' : `vent de ${point.dir}°`;
+    return `${point.isObs ? 'Relevé courant' : point.hourLabel} · ${speed} · ${gust} · ${dir}`;
+  }
+
+  /** Classe une évaluation en vert (OK), orange (limite/difficile) ou rouge. */
+  private chartStatus(evaluation: FlightEvaluation): 'ok' | 'difficult' | 'no' {
+    if (!evaluation.flyable) {
+      return 'no';
+    }
+    // Volable mais signalé : « vent faible », « orientation limite » ou difficile.
+    return evaluation.reason === 'conditions OK' ? 'ok' : 'difficult';
+  }
 
   /** Temporisation de 400 ms : chaque frappe relance la recherche. */
   private searchTimer: ReturnType<typeof setTimeout> | null = null;

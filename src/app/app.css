@@ -395,3 +395,135 @@ a.name {
   display: flex;
   gap: 8px;
 }
+
+/* ---------- Graphe horaire des observations et prévisions ---------- */
+
+/* Petit bouton « Graphe » aligné avec les badges dans chaque titre de site. */
+.chart-link {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--blue-bg);
+  color: var(--link);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chart-link:hover {
+  border-color: var(--link);
+}
+
+/* Le panneau se comporte comme une carte : la classe .card fournit déjà le cadre. */
+.chart-panel .chart-scale {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Défilement horizontal quand l'horizon couvre plusieurs jours. */
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  padding-top: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Chaque colonne tient une heure : étiquette du jour éventuelle, tracé, heure. */
+.chart-col {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+}
+
+/* Le relevé d'observation est signalé en bleu pour le distinguer des prévisions. */
+.chart-col.is-obs .chart-hour {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.chart-day {
+  height: 14px;
+  max-width: 72px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Zone de dessin : hauteur fixe pour que les hauteurs en % des barres soient lisibles. */
+.chart-plot {
+  position: relative;
+  width: 26px;
+  height: 140px;
+}
+
+/* La barre s'ancre en bas et sa hauteur vient du style inline calculé par le composant. */
+.chart-bar {
+  position: absolute;
+  bottom: 0;
+  left: 7px;
+  width: 12px;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+}
+
+/* Vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
+.chart-bar.ok {
+  background: var(--green);
+}
+
+.chart-bar.difficult {
+  background: var(--amber);
+}
+
+.chart-bar.no {
+  background: var(--red);
+}
+
+/* Trait horizontal des rafales : sa position (bottom %) est calculée par le composant. */
+.chart-gust {
+  position: absolute;
+  left: 2px;
+  width: 22px;
+  height: 0;
+  border-top: 2px dashed var(--muted);
+}
+
+.chart-hour {
+  padding-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Légende : pastille de couleur suivie du texte. */
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chart-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+  vertical-align: baseline;
+}
+
+.chart-legend .swatch.ok {
+  background: var(--green);
+}
+
+.chart-legend .swatch.difficult {
+  background: var(--amber);
+}
+
+.chart-legend .swatch.no {
+  background: var(--red);
+}
