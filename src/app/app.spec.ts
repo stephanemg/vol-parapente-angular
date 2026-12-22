@@ -39,6 +39,40 @@ describe('App', () => {
     getWindowAnnotations: () => [],
     formatWindowDetail: () => 'détail de test',
     formatHour: (hour: number) => `${hour}h`,
+    // Le graphique évalue chaque instant et son orientation face au site : le double
+    // doit reproduire ces deux méthodes pour que les computed du composant tournent.
+    evaluateMoment: (speed: number | null): { flyable: boolean; reason: string } => {
+      if (speed === null) {
+        return { flyable: false, reason: 'pas de données' };
+      }
+      if (speed < 10) {
+        return { flyable: false, reason: `vent trop faible (${speed} km/h)` };
+      }
+      if (speed >= 35) {
+        return { flyable: true, reason: 'conditions difficiles' }; // bande difficile
+      }
+      return { flyable: true, reason: 'conditions OK' };
+    },
+    orientationStatus: (direction: number | null): 'ok' | 'limit' | 'no' => {
+      if (direction === null) {
+        return 'no';
+      }
+      // Site de test : secteur idéal 0°→45°, marge tolérée ±10°.
+      if (direction >= 0 && direction <= 45) {
+        return 'ok';
+      }
+      const margin = 10;
+      if (direction > -margin && direction < margin + 45 + margin) {
+        // Dans la marge avant ou après le secteur idéal.
+        return direction >= 45 || direction <= 45 ? 'limit' : 'no';
+      }
+      return 'no';
+    },
+    get orientationMarginDegrees(): number {
+      return 10;
+    },
+    // Site de test « Puy de Dôme » : deux orientations N (0°) et NE (45°).
+    orientationSectorsForDisplay: () => [[0, 45] as const],
   };
 
   beforeEach(async () => {
@@ -233,6 +267,179 @@ describe('App', () => {
       // « vent de test » est la mesure produite par le double du service.
       expect(text.indexOf(status)).toBeLessThan(text.indexOf('vent de test'));
     }
+  });
+
+  /** Construit un SiteResult complet pour tester le panneau du graphe. */
+  function makeChartSite(): SiteResult {
+    const spot = {
+      nom: 'Puy de Dôme',
+      lat: 45.79,
+      lon: 2.96,
+      km: 10,
+      url: null,
+      orientations: 3, // N+NE : secteur idéal centré sur 0°→45°.
+      niveau: 'Bon',
+      override: null,
+    };
+    return {
+      spot,
+      forecast: { nowTime: null, currentSpeed: 12, currentDirection: 20, currentGust: 20, hours: [], sunDays: [] },
+      flyable: true,
+      reason: 'conditions OK',
+      speed: 12,
+      direction: 20,
+      gust: 20,
+      source: 'test',
+      goodHours: 3,
+      days: [
+        {
+          date: { y: 2026, m: 12, d: 4 },
+          label: 'jeu 04/12',
+          hours: [
+            { y: 2026, m: 12, d: 4, hh: 9, min: 0, t: '', v: 15, dir: 30, gust: 22 },
+            { y: 2026, m: 12, d: 4, hh: 10, min: 0, t: '', v: 20, dir: 40, gust: 28 },
+            { y: 2026, m: 12, d: 4, hh: 11, min: 0, t: '', v: 35, dir: 90, gust: 45 },
+          ],
+          windows: [],
+        },
+      ],
+    };
+  }
+
+  it('ouvre le panneau du graphe quand on clique sur un lien « Graphe »', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    // La chaîne async de refresh() se termine sur des microtâches : un tick macrotâche fige le DOM.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    const link = compiled.querySelector('.chart-link') as HTMLButtonElement;
+    expect(link).not.toBeNull();
+    expect(link.textContent?.trim()).toBe('Graphe');
+
+    // Aucun panneau n'est ouvert au départ.
+    expect(compiled.querySelector('.chart-panel')).toBeNull();
+
+    // Un clic ouvre le panneau du site choisi.
+    link.click();
+    fixture.detectChanges();
+
+    const panel = compiled.querySelector('.chart-panel') as HTMLElement;
+    expect(panel).not.toBeNull();
+    expect(panel.querySelector('h2')?.textContent).toContain('Puy de Dôme');
+  });
+
+  it('ferme le panneau du graphe via le bouton « Fermer »', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(compiled.querySelector('.chart-panel')).not.toBeNull();
+
+    const close = compiled.querySelector('#chart-close') as HTMLButtonElement;
+    expect(close.textContent?.trim()).toBe('Fermer');
+    close.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.chart-panel')).toBeNull();
+  });
+
+  it('dessine une barre par heure, colorée selon le statut volable', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // Une colonne par point : le relevé courant (« obs ») puis chaque heure de prévision.
+    expect(compiled.querySelectorAll('.chart-col').length).toBe(4);
+    expect(compiled.querySelector('.chart-col.is-obs')).not.toBeNull();
+
+    // Les barres portent la classe du statut et une hauteur en pourcentage.
+    const bars = compiled.querySelectorAll<HTMLElement>('.chart-bar');
+    expect(bars.length).toBe(4);
+    for (const bar of bars) {
+      expect(
+        bar.classList.contains('ok') || bar.classList.contains('difficult') || bar.classList.contains('no'),
+      ).toBe(true);
+      expect(bar.style.height).toMatch(/%$/);
+    }
+
+    // L'échelle du graphe est exposée et strictement positive.
+    const app = fixture.componentInstance;
+    expect(app.chartScale()).toBeGreaterThan(0);
+  });
+
+  it('construit la rose des vents en bagues horaires proportionnelles aux points', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    const app = fixture.componentInstance;
+    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // Les points du graphe : « obs » + les heures de prévision.
+    expect(app.chartPoints()).toHaveLength(4);
+
+    // Une bague par point, chaque couronne plus éloignée que la précédente.
+    const radii = app.compassRingRadii();
+    expect(radii).toHaveLength(4);
+    for (let i = 1; i < radii.length; i += 1) {
+      expect(radii[i]).toBeGreaterThan(radii[i - 1]);
+    }
+
+    // La géométrie reste centrée sur zéro et assez large pour les cardinaux.
+    const viewBox = app.compassViewBox().split(' ').map(Number);
+    expect(viewBox[0]).toBeLessThan(0);
+    expect(viewBox[1]).toBeLessThan(0);
+    expect(app.compassPixelSize()).toBeGreaterThan(0);
+
+    // Les secteurs du site sont posés sur le disque (vert idéal, orange marge).
+    const sectors = app.compassSectors();
+    expect(sectors.length).toBeGreaterThan(0);
+    for (const sector of sectors) {
+      expect(sector.d.startsWith('M')).toBe(true); // chemin SVG valide
+      expect(sector.status === 'ok' || sector.status === 'limit').toBe(true);
+    }
+
+    // Les graduations horaires commencent par « obs » puis suivent les heures clés.
+    const ticks = app.compassTimeTicks();
+    expect(ticks[0].text).toBe('obs');
   });
 });
 
