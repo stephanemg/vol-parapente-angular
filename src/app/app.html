@@ -175,7 +175,7 @@
               [attr.width]="compassPixelSize()"
               [attr.height]="compassPixelSize()"
               role="img"
-              aria-label="Rose des vents : une bague par heure, du centre vers l'extérieur ; la position du point donne la direction du vent face aux orientations du site"
+              aria-label="Rose des vents : une bague par heure, du centre vers l'extérieur ; la position du point donne la direction du vent face aux orientations du site ; l'échelle graduée à droite indique l'heure de chaque bague"
               class="compass-svg"
             >
               <!-- Disque de fond rouge : tout le disque = domaines hors orientation favorable. -->
@@ -224,16 +224,33 @@
                 }
               }
 
-              <!-- Libellés d'heure : « obs » puis toutes les trois heures, pour lire l'échelle du temps. -->
-              @for (label of compassHourLabels(); track $index) {
+              <!-- Échelle horaire : axe vertical à droite du disque, un trait par bague étiquetée. -->
+              @if (compassTimeAxisSegment(); as axis) {
+                <line
+                  [attr.x1]="axis.x"
+                  [attr.y1]="axis.top"
+                  [attr.x2]="axis.x"
+                  [attr.y2]="axis.bottom"
+                  class="compass-time-axis"
+                />
+              }
+              @for (tick of compassTimeTicks(); track $index) {
+                <line
+                  [attr.x1]="compassTimeAxisX()"
+                  [attr.y1]="tick.y"
+                  [attr.x2]="compassTimeAxisX() + compassTickLength(tick.major)"
+                  [attr.y2]="tick.y"
+                  class="compass-time-tick {{ tick.major ? 'is-major' : '' }}"
+                />
                 <text
-                  [attr.x]="label.x"
-                  [attr.y]="label.y"
-                  text-anchor="middle"
+                  [attr.x]="compassLabelX()"
+                  [attr.y]="tick.y"
+                  text-anchor="start"
                   dominant-baseline="central"
-                  class="compass-hour-label"
+                  [attr.font-size]="compassTextSize()"
+                  class="compass-time-label {{ tick.major ? 'is-major' : '' }}"
                 >
-                  {{ label.text }}
+                  {{ tick.text }}
                 </text>
               }
 
@@ -244,6 +261,7 @@
                   [attr.y]="cardinal.y"
                   text-anchor="middle"
                   dominant-baseline="central"
+                  [attr.font-size]="compassTextSize()"
                   class="compass-cardinal"
                 >
                   {{ cardinal.label }}
@@ -253,7 +271,9 @@
           </div>
           <p class="muted">
             Chaque bague est une heure, du centre (le relevé en direct) vers l'extérieur (les
-            prévisions les plus lointaines). La position du point sur sa bague donne la direction
+            prévisions les plus lointaines). L'axe gradué à droite donne l'heure de chaque
+            couronne : « obs » près du centre puis les heures toutes les trois ; midi et minuit
+            portent un trait plus long. La position du point sur sa bague donne la direction
             du vent ; sa couleur son orientation face au site — vert secteur favorable, orange
             limite ±10°, rouge hors orientations. Survolez une colonne du graphe ou un point de la
             rose : ils se signalent mutuellement.

@@ -36,10 +36,13 @@ interface CompassWedge {
   status: 'ok' | 'limit';
 }
 
-/** Libellé d'heure posé près d'un marqueur de la rose des vents. */
-interface CompassHourLabel {
-  x: number;
+/** Graduation de l'échelle horaire : alignée sur chaque bague de la rose des vents. */
+interface CompassTimeTick {
+  /** Ordonnée du trait et du texte sur l'axe vertical de droite. */
   y: number;
+  /** Heures clés (midi, minuit) marquées d'un trait plus long ; sinon faux. */
+  major: boolean;
+  /** Texte affiché : « obs » ou une heure étiquetée (« 9h »). */
   text: string;
 }
 
@@ -52,8 +55,9 @@ interface CompassCardinal {
 
 // Rose des vents « bagues horaires » : une bague par heure, du centre vers l'extérieur.
 const COMPASS_INNER_RADIUS = 26; // disque central libre avant la première bague
-const COMPASS_RING_STEP = 14;    // écart radial entre deux heures consécutives
-const COMPASS_PAD = 44;          // marge autour de la dernière bague (cardinaux, libellés)
+const COMPASS_RING_STEP = 20;    // écart radial entre deux heures consécutives
+const COMPASS_PAD = 44;          // marge autour de la dernière bague (cardinaux)
+const COMPASS_TIME_AXIS_OFFSET = 16; // décalage à droite du disque pour l'échelle horaire
 
 /**
  * Le composant racine relie les champs de l'écran au service météo.
@@ -244,18 +248,59 @@ export class App implements OnInit, OnDestroy {
     return tracks;
   });
 
-  /** Libellés d'heure posés près des marqueurs : « obs » puis toutes les trois heures. */
-  readonly compassHourLabels = computed<CompassHourLabel[]>(() => {
-    const labels: CompassHourLabel[] = [];
+  /** Taille des textes SVG (étiquettes d'heure, cardinaux) : proportionnelle à la rose pour rester lisible une fois réduite. */
+  readonly compassTextSize = computed(() =>
+    Math.max(11, Math.round(((this.compassDataRadius() + COMPASS_PAD) / 24) * 10) / 10),
+  );
+
+  /**
+   * Échelle horaire : graduations alignées sur chaque bague, le long d'un axe vertical
+   * à droite du disque. C'est le repère qui permet de lire l'heure de n'importe quelle
+   * couronne, y compris la plus extérieure, par simple correspondance horizontale.
+   */
+  readonly compassTimeTicks = computed<CompassTimeTick[]>(() => {
+    const ticks: CompassTimeTick[] = [];
     this.chartPoints().forEach((point, index) => {
-      if (point.dir === null || (!point.isObs && !this.isLabeledHour(point.hourLabel))) {
+      // Une graduation par heure étiquetée : « obs » puis les heures multiples de trois.
+      if (!point.isObs && !this.isLabeledHour(point.hourLabel)) {
         return;
       }
-      const position = this.compassPoint(point.dir, this.compassRadiusFor(index) + 12);
-      labels.push({ x: position.x, y: position.y, text: point.isObs ? 'obs' : point.hourLabel });
+      const hour = Number.parseInt(point.hourLabel, 10);
+      ticks.push({
+        y: -this.compassRadiusFor(index),
+        // Midi et minuit sont les repères du jour : leur trait se détache des autres.
+        major: point.isObs || (!Number.isNaN(hour) && hour % 12 === 0),
+        text: point.isObs ? 'obs' : point.hourLabel,
+      });
     });
-    return labels;
+    return ticks;
   });
+
+  /** Abscisse de l'axe vertical de l'échelle horaire, juste à droite du disque. */
+  readonly compassTimeAxisX = computed(() => this.compassDataRadius() + COMPASS_TIME_AXIS_OFFSET);
+
+  /** Segment vertical reliant les graduations, de la plus intérieure à la plus extérieure. */
+  readonly compassTimeAxisSegment = computed<{ x: number; top: number; bottom: number } | null>(
+    () => {
+      const ticks = this.compassTimeTicks();
+      if (ticks.length === 0) {
+        return null;
+      }
+      const pad = this.compassTextSize() * 0.6;
+      // Les graduations montent du centre vers le haut : la plus lointaine occupe le sommet.
+      return { x: this.compassTimeAxisX(), top: ticks[ticks.length - 1].y - pad, bottom: ticks[0].y + pad };
+    },
+  );
+
+  /** Longueur d'un trait de graduation : midi et minuit portent un repère plus long. */
+  compassTickLength(major: boolean): number {
+    return this.compassTextSize() * (major ? 1 : 0.6);
+  }
+
+  /** Abscisse des libellés de l'échelle horaire, alignée à droite des traits les plus longs. */
+  compassLabelX(): number {
+    return this.compassTimeAxisX() + this.compassTickLength(true) + this.compassTextSize() * 0.4;
+  }
 
   /** Points cardinaux N/E/S/O, posés juste au-delà de la dernière bague horaire. */
   readonly compassCardinals = computed<CompassCardinal[]>(() => {
@@ -271,10 +316,12 @@ export class App implements OnInit, OnDestroy {
   /** Dimension en pixels du SVG : une unité SVG = un pixel, bagues toujours distinctes. */
   readonly compassPixelSize = computed(() => (this.compassDataRadius() + COMPASS_PAD) * 2);
 
-  /** viewBox carré centré sur zéro, aux dimensions de la rose complète. */
+  /** viewBox centré sur zéro : la rose plus sa marge de cardinaux, et l'échelle horaire à droite. */
   readonly compassViewBox = computed(() => {
     const extent = this.compassDataRadius() + COMPASS_PAD;
-    return `${-extent} ${-extent} ${extent * 2} ${extent * 2}`;
+    // À droite, l'échelle horaire (axe, traits, libellés) demande plus de place que la seule rose.
+    const axisRight = this.compassLabelX() + this.compassTextSize() * 2.2;
+    return `${-extent} ${-extent} ${extent + Math.max(extent, axisRight)} ${extent * 2}`;
   });
 
   /** Rayon du dernier anneau horaire : bord extérieur des données, hors marge. */
@@ -293,10 +340,15 @@ export class App implements OnInit, OnDestroy {
     return this.compassPoint(point.dir ?? 0, this.compassRadiusFor(index)).y;
   }
 
+  /** Taille de base des marqueurs : proportionnelle à la rose pour rester visible quand beaucoup d'heures s'étalent. */
+  readonly compassDotBase = computed(() => Math.max(3.5, (this.compassDataRadius() + COMPASS_PAD) / 80));
+
   /** Rayon d'un marqueur horaire : grossi au survol pour la surbrillance croisée. */
   compassDotRadius(point: ChartPoint, index: number): number {
-    const base = point.isObs ? 6.5 : 5;
-    return this.hoverPointIndex() === index ? Math.round(base * 1.6 * 10) / 10 : base;
+    const base = this.compassDotBase() * (point.isObs ? 1.3 : 1);
+    return this.hoverPointIndex() === index
+      ? Math.round(base * 1.6 * 10) / 10
+      : Math.round(base * 10) / 10;
   }
 
   /** Ouvre le panneau du graphe horaire pour un site. */

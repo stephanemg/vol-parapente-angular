@@ -608,15 +608,39 @@ a.name {
   stroke-width: 2;
 }
 
-/* Libellés d'heure (« obs » puis heures multiples de trois) le long du fil horaire. */
-.compass-hour-label {
+/* Axe vertical de l'échelle horaire, à droite du disque. */
+.compass-time-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+/* Traits de graduation alignés sur chaque bague ; midi et minuit se détachent. */
+.compass-time-tick {
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.compass-time-tick.is-major {
+  stroke: var(--text);
+  stroke-width: 1.8;
+}
+
+/* Libellés de l'échelle horaire, avec halo pour rester lisibles au-dessus des bagues. */
+.compass-time-label {
   fill: var(--muted);
-  font-size: 10px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+}
+
+.compass-time-label.is-major {
+  fill: var(--text);
+  font-weight: 700;
 }
 
 /* Points cardinaux (N, E, S, O) en gris discret autour de la rose. */
 .compass-cardinal {
   fill: var(--muted);
-  font-size: 13px;
   font-weight: bold;
 }
