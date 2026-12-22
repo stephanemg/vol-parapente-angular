@@ -468,7 +468,7 @@ describe('VolService — règles de calcul du rapport', () => {
     expect(tooStrong.reason).toContain('vent trop fort');
   });
 
-  it('ne forme une fenêtre qu’avec deux heures consécutives volables', () => {
+  it('forme une fenêtre avec au moins une heure volable', () => {
     const hours = [10, 11, 13].map((hh) => ({
       y: 2026,
       m: 12,
@@ -482,8 +482,10 @@ describe('VolService — règles de calcul du rapport', () => {
     }));
 
     const windows = service.windowsForDay(hours, spot);
-    expect(windows).toHaveLength(1);
+    // Maintenant : heures 10-11 forment une fenêtre, et l'heure 13 forme aussi sa propre fenêtre.
+    expect(windows).toHaveLength(2);
     expect(windows[0].map((hour) => hour.hh)).toEqual([10, 11]);
+    expect(windows[1].map((hour) => hour.hh)).toEqual([13]);
   });
 });
 

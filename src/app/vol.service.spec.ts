@@ -234,6 +234,19 @@ describe('VolService — secteurs d’orientation de vent', () => {
     const idealWindows = service.windowsForDay([hour(14, 20), hour(15, 30)], spot);
     expect(service.getWindowAnnotations(idealWindows[0], spot)).toHaveLength(0);
   });
+
+  it("accepte les créneaux d'une heure", () => {
+    const spot = makeSpot('Test', { override: { label: 'N/NE', angles: [0, 45] } });
+    // Heures volables isolées (vent entre seuils et orientation correcte).
+    const hour1: WindHour = { y: 2026, m: 12, d: 4, hh: 10, min: 0, t: '2026-12-04T10:00', v: 15, dir: 30, gust: 20 };
+    const hour2: WindHour = { y: 2026, m: 12, d: 4, hh: 12, min: 0, t: '2026-12-04T12:00', v: 15, dir: 30, gust: 20 };
+
+    // Deux heures séparées → deux créneaux d'une heure chacun.
+    const windows = service.windowsForDay([hour1, hour2], spot);
+    expect(windows).toHaveLength(2);
+    expect(windows[0]).toEqual([hour1]);
+    expect(windows[1]).toEqual([hour2]);
+  });
 });
 
 /**

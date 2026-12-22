@@ -180,7 +180,7 @@
 
                 @if (siteDay.windows.length === 0) {
                   <div class="empty">
-                    aucun créneau (>= 2 h) · journée :
+                    aucun créneau (>= 1 h) · journée :
                     {{ formatForecastWind(siteDay) }}
                   </div>
                 } @else {
@@ -236,7 +236,7 @@
                 <div class="day-title">{{ day.label }}</div>
 
                 @if (day.windows.length === 0) {
-                  <div class="empty">pas de fenêtre (>= 2 h)</div>
+                  <div class="empty">pas de fenêtre (>= 1 h)</div>
                 } @else {
                   @for (window of day.windows; track $index) {
                     <div class="window">

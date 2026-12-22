@@ -574,14 +574,14 @@ export class VolService {
       .reduce((best, name) => ([...name].length > [...best].length ? name : best), names[0]);
   }
 
-  /** Trouve les séquences d'au moins deux heures consécutives volables. */
+  /** Trouve les séquences d'au moins une heure consécutives volables. */
   windowsForDay(hours: WindHour[], spot: Spot): WindHour[][] {
     const windows: WindHour[][] = [];
     let run: WindHour[] = [];
 
-    // Une petite fonction termine la séquence courante si elle atteint 2 h.
+    // Une petite fonction termine la séquence courante si elle atteint 1 h.
     const saveRun = (): void => {
-      if (run.length >= 2) {
+      if (run.length >= 1) {
         windows.push(run);
       }
       run = [];
