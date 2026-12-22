@@ -28,17 +28,32 @@ interface ChartPoint {
   isObs: boolean;
 }
 
-/** Un arc de l'anneau de la rose des vents, à dessiner avec sa couleur. */
-interface CompassArc {
-  /** Chemin SVG de l'arc (attribut « d » du <path>). */
+/** Un secteur du site dessiné en part de disque sur la rose des vents. */
+interface CompassWedge {
+  /** Chemin SVG de la part de disque (attribut « d » du <path>). */
   d: string;
   /** Couleur : « ok » vert pour le secteur idéal, « limit » orange pour la marge tolérée. */
   status: 'ok' | 'limit';
 }
 
-/** Rayons de la rose des vents, en unités du viewBox SVG (0° = nord, sens horaire). */
-const COMPASS_RING_RADIUS = 120;
-const COMPASS_MARKER_RADIUS = 84;
+/** Libellé d'heure posé près d'un marqueur de la rose des vents. */
+interface CompassHourLabel {
+  x: number;
+  y: number;
+  text: string;
+}
+
+/** Point cardinal (N, E, S, O) placé autour de la rose des vents. */
+interface CompassCardinal {
+  x: number;
+  y: number;
+  label: string;
+}
+
+// Rose des vents « bagues horaires » : une bague par heure, du centre vers l'extérieur.
+const COMPASS_INNER_RADIUS = 26; // disque central libre avant la première bague
+const COMPASS_RING_STEP = 14;    // écart radial entre deux heures consécutives
+const COMPASS_PAD = 44;          // marge autour de la dernière bague (cardinaux, libellés)
 
 /**
  * Le composant racine relie les champs de l'écran au service météo.
@@ -97,6 +112,9 @@ export class App implements OnInit, OnDestroy {
 
   /** Site dont le panneau « Graphe » est ouvert ; null quand il est fermé. */
   readonly chartResult = signal<SiteResult | null>(null);
+
+  /** Index du point survolé (graphe en barres ou rose des vents) pour la surbrillance croisée. */
+  readonly hoverPointIndex = signal<number | null>(null);
 
   /**
    * Points du graphe : d'abord le relevé courant, puis chaque heure de prévision
@@ -158,60 +176,127 @@ export class App implements OnInit, OnDestroy {
   });
 
   /**
-   * Anneau de la rose des vents : arcs verts (orientations idéales du site) et
-   * orange (marge tolérée de ±10° de part et d'autre), posés sur le fond rouge.
+   * Secteurs du site en parts de disque : vert pour l'orientation idéale, orange
+   * pour la marge tolérée de ±10° de part et d'autre, posés sur le disque rouge.
    */
-  readonly compassArcs = computed<CompassArc[]>(() => {
+  readonly compassSectors = computed<CompassWedge[]>(() => {
     const result = this.chartResult();
     if (result === null) {
       return [];
     }
+    const radius = this.compassDataRadius();
     const margin = this.volService.orientationMarginDegrees;
-    const arcs: CompassArc[] = [];
+    const sectors: CompassWedge[] = [];
     for (const [start, end] of this.volService.orientationSectorsForDisplay(result.spot)) {
       // Une orientation unique donne un secteur de largeur nulle : on élargit
-      // visuellement autour du centre pour qu'un arc reste visible.
+      // visuellement autour du centre pour qu'une part reste visible.
       const halfWidth = Math.max(end - start, 4) / 2;
       const center = start + (end - start) / 2;
-      arcs.push({ status: 'ok', d: this.compassArcPath(center - halfWidth, center + halfWidth) });
+      sectors.push({ status: 'ok', d: this.compassWedgePath(center - halfWidth, center + halfWidth, radius) });
       // Bandes orange : la marge tolérée juste avant et juste après le secteur.
-      arcs.push({ status: 'limit', d: this.compassArcPath(start - margin, start) });
-      arcs.push({ status: 'limit', d: this.compassArcPath(end, end + margin) });
+      sectors.push({ status: 'limit', d: this.compassWedgePath(start - margin, start, radius) });
+      sectors.push({ status: 'limit', d: this.compassWedgePath(end, end + margin, radius) });
     }
-    return arcs;
+    return sectors;
+  });
+
+  /** Rayon de chaque bague horaire : une couronne par point du graphe, du centre vers l'extérieur. */
+  readonly compassRingRadii = computed<number[]>(() =>
+    this.chartPoints().map((_, index) => this.compassRadiusFor(index)),
+  );
+
+  /** Rayons de lecture très discrets, du centre à chaque marqueur horaire. */
+  readonly compassSpokes = computed<Array<{ x1: number; y1: number; x2: number; y2: number }>>(() => {
+    const spokes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    this.chartPoints().forEach((point, index) => {
+      if (point.dir === null) {
+        return;
+      }
+      const from = this.compassPoint(point.dir, COMPASS_INNER_RADIUS * 0.5);
+      const to = this.compassPoint(point.dir, this.compassRadiusFor(index));
+      spokes.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y });
+    });
+    return spokes;
   });
 
   /**
-   * Tracé horaire de la rose des vents : fil reliant les directions successives,
-   * coupé là où une direction manque (prévision sans vent exploitable).
+   * Fil horaire de la rose : relie les marqueurs des heures successives. Chaque
+   * heure vivant sur sa propre bague, le fil décrit une spirale dont l'éloignement
+   * radial au centre raconte l'écoulement du temps ; coupé là où une direction
+   * manque (prévision sans vent exploitable).
    */
   readonly compassTracks = computed<string[]>(() => {
     const tracks: string[] = [];
     let current: Array<{ x: number; y: number }> = [];
-    for (const point of this.chartPoints()) {
+    this.chartPoints().forEach((point, index) => {
       if (point.dir === null) {
         if (current.length > 1) {
           tracks.push(this.compassPolyline(current));
         }
         current = [];
-        continue;
+        return;
       }
-      current.push(this.compassPoint(point.dir, COMPASS_MARKER_RADIUS));
-    }
+      current.push(this.compassPoint(point.dir, this.compassRadiusFor(index)));
+    });
     if (current.length > 1) {
       tracks.push(this.compassPolyline(current));
     }
     return tracks;
   });
 
-  /** Abscisse SVG du marqueur horaire d'un point du graphe. */
-  chartDotX(point: ChartPoint): number {
-    return this.compassPoint(point.dir ?? 0, COMPASS_MARKER_RADIUS).x;
+  /** Libellés d'heure posés près des marqueurs : « obs » puis toutes les trois heures. */
+  readonly compassHourLabels = computed<CompassHourLabel[]>(() => {
+    const labels: CompassHourLabel[] = [];
+    this.chartPoints().forEach((point, index) => {
+      if (point.dir === null || (!point.isObs && !this.isLabeledHour(point.hourLabel))) {
+        return;
+      }
+      const position = this.compassPoint(point.dir, this.compassRadiusFor(index) + 12);
+      labels.push({ x: position.x, y: position.y, text: point.isObs ? 'obs' : point.hourLabel });
+    });
+    return labels;
+  });
+
+  /** Points cardinaux N/E/S/O, posés juste au-delà de la dernière bague horaire. */
+  readonly compassCardinals = computed<CompassCardinal[]>(() => {
+    const radius = this.compassDataRadius() + 20;
+    return [
+      { ...this.compassPoint(0, radius), label: 'N' },
+      { ...this.compassPoint(90, radius), label: 'E' },
+      { ...this.compassPoint(180, radius), label: 'S' },
+      { ...this.compassPoint(270, radius), label: 'O' },
+    ];
+  });
+
+  /** Dimension en pixels du SVG : une unité SVG = un pixel, bagues toujours distinctes. */
+  readonly compassPixelSize = computed(() => (this.compassDataRadius() + COMPASS_PAD) * 2);
+
+  /** viewBox carré centré sur zéro, aux dimensions de la rose complète. */
+  readonly compassViewBox = computed(() => {
+    const extent = this.compassDataRadius() + COMPASS_PAD;
+    return `${-extent} ${-extent} ${extent * 2} ${extent * 2}`;
+  });
+
+  /** Rayon du dernier anneau horaire : bord extérieur des données, hors marge. */
+  compassDataRadius(): number {
+    const count = Math.max(this.chartPoints().length, 1);
+    return COMPASS_INNER_RADIUS + count * COMPASS_RING_STEP;
   }
 
-  /** Ordonnée SVG du marqueur horaire d'un point du graphe. */
-  chartDotY(point: ChartPoint): number {
-    return this.compassPoint(point.dir ?? 0, COMPASS_MARKER_RADIUS).y;
+  /** Abscisse SVG du marqueur horaire d'un point du graphe, sur sa bague. */
+  chartDotX(point: ChartPoint, index: number): number {
+    return this.compassPoint(point.dir ?? 0, this.compassRadiusFor(index)).x;
+  }
+
+  /** Ordonnée SVG du marqueur horaire d'un point du graphe, sur sa bague. */
+  chartDotY(point: ChartPoint, index: number): number {
+    return this.compassPoint(point.dir ?? 0, this.compassRadiusFor(index)).y;
+  }
+
+  /** Rayon d'un marqueur horaire : grossi au survol pour la surbrillance croisée. */
+  compassDotRadius(point: ChartPoint, index: number): number {
+    const base = point.isObs ? 6.5 : 5;
+    return this.hoverPointIndex() === index ? Math.round(base * 1.6 * 10) / 10 : base;
   }
 
   /** Ouvre le panneau du graphe horaire pour un site. */
@@ -281,35 +366,24 @@ export class App implements OnInit, OnDestroy {
     };
   }
 
-  /** Chemin SVG d'un arc de cercle horaire [début°, fin°] sur l'anneau de la rose. */
-  private compassArcPath(startDeg: number, endDeg: number): string {
-    const radius = COMPASS_RING_RADIUS;
-    let cursor = startDeg;
-    // Un seul arc SVG ne couvre pas plus de 360° : on découpe en segments de 180°.
-    let d = '';
-    while (endDeg - cursor >= 180) {
-      const end = cursor + 180;
-      d += this.compassArcSegment(cursor, end, radius, d === '');
-      cursor = end;
-    }
-    if (endDeg > cursor) {
-      d += this.compassArcSegment(cursor, endDeg, radius, d === '');
-    }
-    return d;
+  /** Rayon de la bague horaire d'un point : chaque heure a sa propre couronne. */
+  private compassRadiusFor(index: number): number {
+    return COMPASS_INNER_RADIUS + (index + 1) * COMPASS_RING_STEP;
   }
 
-  /** Un segment d'arc SVG entre deux angles horaires, avec le « M » initial si besoin. */
-  private compassArcSegment(
-    startDeg: number,
-    endDeg: number,
-    radius: number,
-    moveTo: boolean,
-  ): string {
+  /** Vrai pour les heures multiples de trois, étiquetées sur la rose pour donner l'échelle du temps. */
+  private isLabeledHour(hourLabel: string): boolean {
+    const hour = Number.parseInt(hourLabel, 10);
+    return !Number.isNaN(hour) && hour % 3 === 0;
+  }
+
+  /** Chemin SVG d'une part de disque horaire [début°, fin°], du centre au rayon donné. */
+  private compassWedgePath(startDeg: number, endDeg: number, radius: number): string {
     const from = this.compassPoint(startDeg, radius);
     const to = this.compassPoint(endDeg, radius);
-    // Grand arc nécessaire au-delà de 180° ; balayage horaire (sens croissant des degrés).
+    // Balayage horaire (sens croissant des degrés) ; grand arc au-delà de 180°.
     const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-    return `${moveTo ? `M ${from.x} ${from.y} ` : ''}A ${radius} ${radius} 0 ${largeArc} 1 ${to.x} ${to.y}`;
+    return `M 0 0 L ${from.x} ${from.y} A ${radius} ${radius} 0 ${largeArc} 1 ${to.x} ${to.y} Z`;
   }
 
   /** Chemin SVG reliant des points consécutifs (fil horaire de la rose des vents). */

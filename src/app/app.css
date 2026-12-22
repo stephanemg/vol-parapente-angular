@@ -444,6 +444,12 @@ a.name {
   font-weight: 600;
 }
 
+/* Surbrillance croisée quand l'heure correspondante est survolée sur la rose des vents. */
+.chart-col.is-highlight {
+  background: var(--blue-bg);
+  border-radius: 6px;
+}
+
 .chart-day {
   height: 14px;
   max-width: 72px;
@@ -528,7 +534,7 @@ a.name {
   background: var(--red);
 }
 
-/* Rose des vents : anneau des orientations + marqueurs horaires, sous le graphe en barres. */
+/* Rose des vents « bagues horaires » : une bague par heure, du centre vers l'extérieur. */
 .compass {
   display: flex;
   justify-content: center;
@@ -537,35 +543,52 @@ a.name {
 
 .compass-svg {
   width: 100%;
-  max-width: 340px;
+  max-width: 480px;
   height: auto;
 }
 
-/* Fond rouge : tout le cercle = domaines hors orientation favorable. */
-.compass-ring-bg {
-  stroke: var(--red-bg);
+/* Disque de fond rouge : tout le disque = domaines hors orientation favorable. */
+.compass-bg {
+  fill: var(--red-bg);
 }
 
-/* Anneau des orientations du site : vert secteur idéal, orange marge tolérée ±10°. */
-.compass-arc.ok {
-  stroke: var(--green);
+/* Parts de disque translucides : vert secteur idéal, orange marge tolérée ±10°. */
+.compass-wedge.ok {
+  fill: var(--green);
+  opacity: 0.3;
 }
 
-.compass-arc.limit {
-  stroke: var(--amber);
+.compass-wedge.limit {
+  fill: var(--amber);
+  opacity: 0.35;
 }
 
-/* Fil horaire : ligne fine reliant les directions successives (obs puis prévisions). */
-.compass-track {
-  stroke: var(--muted);
+/* Bagues horaires : couronnes fines et discrètes pour distinguer chaque tranche d'heure. */
+.compass-ring {
+  stroke: var(--border);
   stroke-width: 1;
   opacity: 0.45;
+}
+
+/* Rayons de lecture très discrets, du centre vers chaque marqueur horaire. */
+.compass-spoke {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.2;
+}
+
+/* Fil horaire : relie les heures successives, coupé là où le vent manque. */
+.compass-track {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.4;
 }
 
 /* Marqueurs horaires, colorés selon l'orientation face aux secteurs du site. */
 .compass-dot {
   stroke: var(--panel);
   stroke-width: 1;
+  cursor: pointer;
 }
 
 .compass-dot.ok {
@@ -583,6 +606,12 @@ a.name {
 /* Le relevé en direct est cerclé d'un trait plus épais pour se distinguer. */
 .compass-obs {
   stroke-width: 2;
+}
+
+/* Libellés d'heure (« obs » puis heures multiples de trois) le long du fil horaire. */
+.compass-hour-label {
+  fill: var(--muted);
+  font-size: 10px;
 }
 
 /* Points cardinaux (N, E, S, O) en gris discret autour de la rose. */
