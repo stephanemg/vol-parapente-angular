@@ -159,6 +159,58 @@
             <span><i class="swatch difficult"></i> limite / difficile</span>
             <span><i class="swatch no"></i> non volable</span>
           </div>
+
+          <!-- Rose des vents : orientation horaire du vent face aux secteurs du site. -->
+          <h3>ORIENTATION DU VENT PAR HEURE</h3>
+          <div class="compass">
+            <svg
+              viewBox="-164 -158 328 318"
+              role="img"
+              aria-label="Rose des vents : direction du vent par heure face aux orientations du site"
+              class="compass-svg"
+            >
+              <!-- Fond rouge : tout le cercle = domaines hors orientation favorable. -->
+              <circle r="120" fill="none" stroke-width="28" class="compass-ring-bg" />
+
+              <!-- Anneau des orientations du site : vert idéal, orange marge ±10°. -->
+              @for (arc of compassArcs(); track $index) {
+                <path [attr.d]="arc.d" fill="none" stroke-width="28" class="compass-arc {{ arc.status }}" />
+              }
+
+              <!-- Fil horaire : direction du vent heure après heure (obs puis prévisions). -->
+              @for (track of compassTracks(); track $index) {
+                <path [attr.d]="track" fill="none" class="compass-track" />
+              }
+
+              <!-- Marqueurs horaires, colorés selon l'orientation seule ; gros point cerclé = obs. -->
+              @for (point of chartPoints(); track $index) {
+                @if (point.dir !== null) {
+                  <circle
+                    [attr.cx]="chartDotX(point)"
+                    [attr.cy]="chartDotY(point)"
+                    [attr.r]="point.isObs ? 6.5 : 4"
+                    class="compass-dot {{ point.orient }}"
+                    [class.compass-obs]="point.isObs"
+                  >
+                    <title>{{ chartTitle(point) }}</title>
+                  </circle>
+                }
+              }
+
+              <!-- Points cardinaux, pour situer les orientations sur la rose. -->
+              <text x="0" y="-146" text-anchor="middle" dominant-baseline="central" class="compass-cardinal">N</text>
+              <text x="150" y="0" text-anchor="middle" dominant-baseline="central" class="compass-cardinal">E</text>
+              <text x="0" y="146" text-anchor="middle" dominant-baseline="central" class="compass-cardinal">S</text>
+              <text x="-150" y="0" text-anchor="middle" dominant-baseline="central" class="compass-cardinal">O</text>
+            </svg>
+          </div>
+          <p class="muted">
+            Chaque point du cercle est une heure (obs puis prévisions) : sa position donne la
+            direction du vent, sa couleur son orientation face au site — vert secteur favorable,
+            orange limite ±10°, rouge hors orientations. Le fil relie les heures successives ; le
+            gros point cerclé est le relevé en direct. L'anneau coloré montre les orientations du
+            site (le fond rouge = tout le reste).
+          </p>
         </section>
       }
 

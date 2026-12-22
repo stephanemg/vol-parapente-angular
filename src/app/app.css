@@ -527,3 +527,67 @@ a.name {
 .chart-legend .swatch.no {
   background: var(--red);
 }
+
+/* Rose des vents : anneau des orientations + marqueurs horaires, sous le graphe en barres. */
+.compass {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.compass-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+}
+
+/* Fond rouge : tout le cercle = domaines hors orientation favorable. */
+.compass-ring-bg {
+  stroke: var(--red-bg);
+}
+
+/* Anneau des orientations du site : vert secteur idéal, orange marge tolérée ±10°. */
+.compass-arc.ok {
+  stroke: var(--green);
+}
+
+.compass-arc.limit {
+  stroke: var(--amber);
+}
+
+/* Fil horaire : ligne fine reliant les directions successives (obs puis prévisions). */
+.compass-track {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.45;
+}
+
+/* Marqueurs horaires, colorés selon l'orientation face aux secteurs du site. */
+.compass-dot {
+  stroke: var(--panel);
+  stroke-width: 1;
+}
+
+.compass-dot.ok {
+  fill: var(--green);
+}
+
+.compass-dot.limit {
+  fill: var(--amber);
+}
+
+.compass-dot.no {
+  fill: var(--red);
+}
+
+/* Le relevé en direct est cerclé d'un trait plus épais pour se distinguer. */
+.compass-obs {
+  stroke-width: 2;
+}
+
+/* Points cardinaux (N, E, S, O) en gris discret autour de la rose. */
+.compass-cardinal {
+  fill: var(--muted);
+  font-size: 13px;
+  font-weight: bold;
+}

@@ -553,6 +553,37 @@ export class VolService {
     };
   }
 
+  /** Secteurs horaires idéaux [début°, fin°] d'un site, exposés pour la rose des vents. */
+  orientationSectorsForDisplay(spot: Spot): Array<readonly [number, number]> {
+    return this.orientationSectors(spot);
+  }
+
+  /** Marge tolérée (degrés) de part et d'autre des orientations idéales. */
+  get orientationMarginDegrees(): number {
+    return this.orientationMargin;
+  }
+
+  /**
+   * Statut d'une direction par rapport aux orientations du site, pour la rose des vents :
+   * « ok » dans le secteur idéal, « limit » dans la marge tolérée, « no » ailleurs.
+   */
+  orientationStatus(direction: number | null, spot: Spot): 'ok' | 'limit' | 'no' {
+    if (direction === null) {
+      return 'no';
+    }
+    const sectors = this.orientationSectors(spot);
+    if (sectors.length === 0) {
+      return 'no'; // orientations inconnues : impossible de valider la direction.
+    }
+    if (this.directionInSectors(direction, sectors)) {
+      return 'ok';
+    }
+    if (this.directionInSectors(direction, sectors, this.orientationMargin)) {
+      return 'limit';
+    }
+    return 'no';
+  }
+
   /** Choisit le nom le plus long de la liste de noms de SpotAiR. */
   selectDisplayName(names: string[]): string {
     if (

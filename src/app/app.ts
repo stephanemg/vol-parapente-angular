@@ -22,9 +22,23 @@ interface ChartPoint {
   dir: number | null;
   /** Couleur de la barre : vert OK, orange limite/difficile, rouge non volable. */
   status: 'ok' | 'difficult' | 'no';
+  /** Couleur du marqueur sur la rose des vents : orientation seule face aux secteurs du site. */
+  orient: 'ok' | 'limit' | 'no';
   /** Vrai pour le relevé d'observation, distinct des heures de prévision. */
   isObs: boolean;
 }
+
+/** Un arc de l'anneau de la rose des vents, à dessiner avec sa couleur. */
+interface CompassArc {
+  /** Chemin SVG de l'arc (attribut « d » du <path>). */
+  d: string;
+  /** Couleur : « ok » vert pour le secteur idéal, « limit » orange pour la marge tolérée. */
+  status: 'ok' | 'limit';
+}
+
+/** Rayons de la rose des vents, en unités du viewBox SVG (0° = nord, sens horaire). */
+const COMPASS_RING_RADIUS = 120;
+const COMPASS_MARKER_RADIUS = 84;
 
 /**
  * Le composant racine relie les champs de l'écran au service météo.
@@ -107,6 +121,7 @@ export class App implements OnInit, OnDestroy {
             gust: result.gust,
           }),
         ),
+        orient: this.volService.orientationStatus(result.direction, result.spot),
         isObs: true,
       },
     ];
@@ -123,6 +138,7 @@ export class App implements OnInit, OnDestroy {
           status: this.chartStatus(
             this.volService.evaluateMoment(hour.v, hour.dir, { ...result.spot, gust: hour.gust }),
           ),
+          orient: this.volService.orientationStatus(hour.dir, result.spot),
           isObs: false,
         });
         first = false;
@@ -140,6 +156,63 @@ export class App implements OnInit, OnDestroy {
     }
     return Math.max(10, Math.ceil(max / 5) * 5);
   });
+
+  /**
+   * Anneau de la rose des vents : arcs verts (orientations idéales du site) et
+   * orange (marge tolérée de ±10° de part et d'autre), posés sur le fond rouge.
+   */
+  readonly compassArcs = computed<CompassArc[]>(() => {
+    const result = this.chartResult();
+    if (result === null) {
+      return [];
+    }
+    const margin = this.volService.orientationMarginDegrees;
+    const arcs: CompassArc[] = [];
+    for (const [start, end] of this.volService.orientationSectorsForDisplay(result.spot)) {
+      // Une orientation unique donne un secteur de largeur nulle : on élargit
+      // visuellement autour du centre pour qu'un arc reste visible.
+      const halfWidth = Math.max(end - start, 4) / 2;
+      const center = start + (end - start) / 2;
+      arcs.push({ status: 'ok', d: this.compassArcPath(center - halfWidth, center + halfWidth) });
+      // Bandes orange : la marge tolérée juste avant et juste après le secteur.
+      arcs.push({ status: 'limit', d: this.compassArcPath(start - margin, start) });
+      arcs.push({ status: 'limit', d: this.compassArcPath(end, end + margin) });
+    }
+    return arcs;
+  });
+
+  /**
+   * Tracé horaire de la rose des vents : fil reliant les directions successives,
+   * coupé là où une direction manque (prévision sans vent exploitable).
+   */
+  readonly compassTracks = computed<string[]>(() => {
+    const tracks: string[] = [];
+    let current: Array<{ x: number; y: number }> = [];
+    for (const point of this.chartPoints()) {
+      if (point.dir === null) {
+        if (current.length > 1) {
+          tracks.push(this.compassPolyline(current));
+        }
+        current = [];
+        continue;
+      }
+      current.push(this.compassPoint(point.dir, COMPASS_MARKER_RADIUS));
+    }
+    if (current.length > 1) {
+      tracks.push(this.compassPolyline(current));
+    }
+    return tracks;
+  });
+
+  /** Abscisse SVG du marqueur horaire d'un point du graphe. */
+  chartDotX(point: ChartPoint): number {
+    return this.compassPoint(point.dir ?? 0, COMPASS_MARKER_RADIUS).x;
+  }
+
+  /** Ordonnée SVG du marqueur horaire d'un point du graphe. */
+  chartDotY(point: ChartPoint): number {
+    return this.compassPoint(point.dir ?? 0, COMPASS_MARKER_RADIUS).y;
+  }
 
   /** Ouvre le panneau du graphe horaire pour un site. */
   openChart(result: SiteResult): void {
@@ -195,6 +268,54 @@ export class App implements OnInit, OnDestroy {
     const gust = point.gust === null ? 'rafales inconnues' : `rafales ${point.gust} km/h`;
     const dir = point.dir === null ? 'direction inconnue' : `vent de ${point.dir}°`;
     return `${point.isObs ? 'Relevé courant' : point.hourLabel} · ${speed} · ${gust} · ${dir}`;
+  }
+
+  /** Position (x, y) d'un angle horaire sur la rose des vents, rayon donné. */
+  private compassPoint(angleDeg: number, radius: number): { x: number; y: number } {
+    // Le SVG mesure les angles depuis l'est dans le sens horaire : on décale de -90°
+    // pour que 0° corresponde au nord (haut du cercle) et les degrés suivent la boussole.
+    const radians = ((angleDeg - 90) * Math.PI) / 180;
+    return {
+      x: Math.round(radius * Math.cos(radians) * 100) / 100,
+      y: Math.round(radius * Math.sin(radians) * 100) / 100,
+    };
+  }
+
+  /** Chemin SVG d'un arc de cercle horaire [début°, fin°] sur l'anneau de la rose. */
+  private compassArcPath(startDeg: number, endDeg: number): string {
+    const radius = COMPASS_RING_RADIUS;
+    let cursor = startDeg;
+    // Un seul arc SVG ne couvre pas plus de 360° : on découpe en segments de 180°.
+    let d = '';
+    while (endDeg - cursor >= 180) {
+      const end = cursor + 180;
+      d += this.compassArcSegment(cursor, end, radius, d === '');
+      cursor = end;
+    }
+    if (endDeg > cursor) {
+      d += this.compassArcSegment(cursor, endDeg, radius, d === '');
+    }
+    return d;
+  }
+
+  /** Un segment d'arc SVG entre deux angles horaires, avec le « M » initial si besoin. */
+  private compassArcSegment(
+    startDeg: number,
+    endDeg: number,
+    radius: number,
+    moveTo: boolean,
+  ): string {
+    const from = this.compassPoint(startDeg, radius);
+    const to = this.compassPoint(endDeg, radius);
+    // Grand arc nécessaire au-delà de 180° ; balayage horaire (sens croissant des degrés).
+    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+    return `${moveTo ? `M ${from.x} ${from.y} ` : ''}A ${radius} ${radius} 0 ${largeArc} 1 ${to.x} ${to.y}`;
+  }
+
+  /** Chemin SVG reliant des points consécutifs (fil horaire de la rose des vents). */
+  private compassPolyline(points: Array<{ x: number; y: number }>): string {
+    const [first, ...rest] = points;
+    return `M ${first.x} ${first.y} ` + rest.map((p) => `L ${p.x} ${p.y}`).join(' ');
   }
 
   /** Classe une évaluation en vert (OK), orange (limite/difficile) ou rouge. */
