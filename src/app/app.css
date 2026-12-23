@@ -575,9 +575,9 @@ a.name {
   opacity: 0.35;
 }
 
-/* Bagues horaires : couronnes noires pour bien distinguer chaque tranche d'heure. */
+/* Bagues horaires : gris adapté au thème (moyen en clair, foncé en sombre). */
 .compass-ring {
-  stroke: #000;
+  stroke: var(--ring);
   stroke-width: 1;
 }
 

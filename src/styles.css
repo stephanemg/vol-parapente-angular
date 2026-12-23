@@ -16,6 +16,8 @@
   --red-bg: #fbe8e5;
   --blue-bg: #e9f0f6;
   --link: #0b62d4;
+  /* Gris pour les bagues horaires de la rose des vents, adapté au fond. */
+  --ring: #8a9ba8;
 }
 
 /* La même palette bascule automatiquement en mode sombre sur les appareils. */
@@ -35,6 +37,8 @@
     --red-bg: #40211f;
     --blue-bg: #22313e;
     --link: #8ab4f8;
+    /* Gris foncé pour les bagues horaires en mode sombre. */
+    --ring: #5a6b7a;
   }
 }
 
