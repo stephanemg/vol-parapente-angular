@@ -74,7 +74,7 @@ export class VolService {
     chaudefonds: { label: 'N/NE', angles: [0, 45] },
     piquet: { label: 'S/SSO', angles: [180, 202.5] },
     penestin: { label: 'SO/O', angles: [225, 270] },
-    'puy de niermont': { label: 'O/ONO', angles: [270, 292.5] },
+    'puy de niermont': { label: 'O/OSO', angles: [247.5, 270] },
     // Sites de la liste fournie par l'utilisateur (Normandie) : SpotAiR diffère de cette référence.
     landemer: { label: 'NNO/NNE', angles: [335, 25] },
     bouffay: { label: 'NNO/NNE', angles: [335, 20] },
