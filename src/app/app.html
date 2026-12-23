@@ -135,10 +135,6 @@
                 (mouseenter)="hoverPointIndex.set($index)"
                 (mouseleave)="hoverPointIndex.set(null)"
               >
-                <!-- étiquette du jour quand il en ouvre un nouveau -->
-                @if (point.dayLabel; as dayName) {
-                  <span class="chart-day">{{ dayName }}</span>
-                }
                 <!-- zone de dessin : la barre s'élève depuis le bas, jusqu'à 100 % de l'échelle -->
                 <div class="chart-plot">
                   <!-- ligne de repère à 15 km/h, continue d'une colonne à l'autre -->
