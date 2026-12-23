@@ -498,13 +498,15 @@ a.name {
   border-top: 2px dashed var(--muted);
 }
 
-/* Ligne de repère à 15 km/h : pointillés fins sur toute la largeur du plot. */
+/* Ligne de repère à 15 km/h : trait bleu bien visible, tracé au-dessus des barres. */
 .chart-ref-line {
   position: absolute;
   left: 0;
   width: 100%;
   height: 0;
-  border-top: 1px dashed var(--border);
+  border-top: 2px solid var(--link);
+  opacity: 0.65;
+  z-index: 2;
   pointer-events: none;
 }
 

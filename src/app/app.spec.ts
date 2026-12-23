@@ -485,6 +485,38 @@ describe('App', () => {
     }
   });
 
+  it('affiche la légende conditionnelle selon le contexte du graphe', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    // Graphe « En ce moment » (dayIndex=null) → mentionne « obs » (relevés passés et présents).
+    const app = fixture.componentInstance;
+    const result = app.report()?.results[0];
+    if (result !== undefined) {
+      app.openChart(result, null);
+    }
+    fixture.detectChanges();
+    let caption = compiled.querySelector('p.muted')?.textContent ?? '';
+    expect(caption).toContain('« obs » = relevés passés et présents');
+
+    // Graphe de prévisions (dayIndex=0) → mentionne « previ » (prévisions par Open-Meteo).
+    if (result !== undefined) {
+      app.openChart(result, 0);
+    }
+    fixture.detectChanges();
+    caption = compiled.querySelector('p.muted')?.textContent ?? '';
+    expect(caption).toContain('« previ » = prévisions par Open-Meteo');
+  });
+
   it('construit la rose des vents en bagues horaires proportionnelles aux points', async () => {
     fakeVolService.loadReport.mockResolvedValueOnce({
       ...fakeReport,

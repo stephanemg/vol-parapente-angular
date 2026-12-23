@@ -158,9 +158,10 @@
           </div>
 
           <p class="muted">
-            Barre : vent moyen · trait : rafales · pointillés : repère à 15 km/h. Vert = volable,
-            orange = limite ou difficile, rouge = non volable. « obs » = relevé en direct, le reste
-            vient des prévisions Open-Meteo. Survolez une colonne pour le détail.
+            Barre colorée : vent moyen · pointillés : rafales · trait repère à 15 km/h. Vert =
+            volable, orange = limite ou difficile, rouge = non volable.
+            @if (chartDayIndex() === null) { « obs » = relevés passés et présents. } @else {
+            « previ » = prévisions par Open-Meteo. } Survolez une colonne pour le détail.
           </p>
 
           <div class="chart-legend" aria-hidden="true">
