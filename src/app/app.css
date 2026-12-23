@@ -498,6 +498,18 @@ a.name {
   border-top: 2px dashed var(--muted);
 }
 
+/* Ligne de repère à 15 km/h : trait bleu bien visible, tracé au-dessus des barres. */
+.chart-ref-line {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 0;
+  border-top: 2px solid var(--link);
+  opacity: 0.65;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .chart-hour {
   padding-top: 3px;
   color: var(--muted);
@@ -563,11 +575,10 @@ a.name {
   opacity: 0.35;
 }
 
-/* Bagues horaires : couronnes fines et discrètes pour distinguer chaque tranche d'heure. */
+/* Bagues horaires : couronnes noires pour bien distinguer chaque tranche d'heure. */
 .compass-ring {
-  stroke: var(--border);
+  stroke: #000;
   stroke-width: 1;
-  opacity: 0.45;
 }
 
 /* Rayons de lecture très discrets, du centre vers chaque marqueur horaire. */
