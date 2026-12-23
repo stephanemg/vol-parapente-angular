@@ -455,6 +455,36 @@ describe('App', () => {
     expect(app.chartScale()).toBeGreaterThan(0);
   });
 
+  it('trace une ligne de repère à 15 km/h sur le graphe des forces', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    // Le lien « Graphe » ouvre le panneau avec les heures de prévision.
+    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const app = fixture.componentInstance;
+    expect(app.chartRefLineKmh).toBe(15);
+    // Une ligne de repère par colonne, positionnée selon l'échelle du graphe.
+    const lines = compiled.querySelectorAll('.chart-ref-line');
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.length).toBe(app.chartPoints().length);
+    // Position attendue : 15 km/h rapporté à l'échelle, arrondie en pourcentage.
+    const expected = Math.round((15 / app.chartScale()) * 100);
+    for (const line of lines) {
+      expect((line as HTMLElement).style.bottom).toBe(`${expected}%`);
+    }
+  });
+
   it('construit la rose des vents en bagues horaires proportionnelles aux points', async () => {
     fakeVolService.loadReport.mockResolvedValueOnce({
       ...fakeReport,

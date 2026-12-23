@@ -212,6 +212,9 @@ export class App implements OnInit, OnDestroy {
     return Math.max(10, Math.ceil(max / 5) * 5);
   });
 
+  /** Vent de référence tracé en ligne sur le graphe des forces. */
+  readonly chartRefLineKmh = 15;
+
   /**
    * Secteurs du site en parts de disque : vert pour l'orientation idéale, orange
    * pour la marge tolérée de ±10° de part et d'autre, posés sur le disque rouge.
@@ -433,6 +436,12 @@ export class App implements OnInit, OnDestroy {
     }
     return Math.round((point.gust / this.chartScale()) * 100);
   }
+
+  /** Position, en pourcentage de l'échelle, du repère horizontal des 15 km/h. */
+  readonly chartRefLineBottom = computed(() => {
+    const percent = (this.chartRefLineKmh / this.chartScale()) * 100;
+    return Math.min(100, Math.max(0, Math.round(percent)));
+  });
 
   /** Résumé texte d'une colonne du graphe, affiché en info-bulle native. */
   chartTitle(point: ChartPoint): string {

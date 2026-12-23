@@ -498,6 +498,16 @@ a.name {
   border-top: 2px dashed var(--muted);
 }
 
+/* Ligne de repère à 15 km/h : pointillés fins sur toute la largeur du plot. */
+.chart-ref-line {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 0;
+  border-top: 1px dashed var(--border);
+  pointer-events: none;
+}
+
 .chart-hour {
   padding-top: 3px;
   color: var(--muted);
