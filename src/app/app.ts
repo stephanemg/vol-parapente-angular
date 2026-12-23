@@ -245,20 +245,6 @@ export class App implements OnInit, OnDestroy {
     this.chartPoints().map((_, index) => this.compassRadiusFor(index)),
   );
 
-  /** Rayons de lecture très discrets, du centre à chaque marqueur horaire. */
-  readonly compassSpokes = computed<Array<{ x1: number; y1: number; x2: number; y2: number }>>(() => {
-    const spokes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
-    this.chartPoints().forEach((point, index) => {
-      if (point.dir === null) {
-        return;
-      }
-      const from = this.compassPoint(point.dir, COMPASS_INNER_RADIUS * 0.5);
-      const to = this.compassPoint(point.dir, this.compassRadiusFor(index));
-      spokes.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y });
-    });
-    return spokes;
-  });
-
   /**
    * Fil horaire de la rose : relie les marqueurs des heures successives. Chaque
    * heure vivant sur sa propre bague, le fil décrit une spirale dont l'éloignement

@@ -10,6 +10,8 @@
   --green-bg: #e0f3e9;
   --amber: #875000;
   --amber-bg: #fff0d4;
+  /* Orange plus clair que l'ambre, dédié aux zones « limite » (barres du graphe, secteurs de la rose). */
+  --orange: #ef9e2f;
   --red: #943d36;
   --red-bg: #fbe8e5;
   --blue-bg: #e9f0f6;
@@ -28,6 +30,7 @@
     --green-bg: #14372c;
     --amber: #ffc465;
     --amber-bg: #3b2d16;
+    --orange: #ffa94d;
     --red: #f28d81;
     --red-bg: #40211f;
     --blue-bg: #22313e;

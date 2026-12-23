@@ -194,17 +194,6 @@
                 <circle [attr.r]="radius" fill="none" class="compass-ring" />
               }
 
-              <!-- Rayons de lecture : du centre à chaque marqueur, pour saisir une direction d'un coup d'œil. -->
-              @for (spoke of compassSpokes(); track $index) {
-                <line
-                  [attr.x1]="spoke.x1"
-                  [attr.y1]="spoke.y1"
-                  [attr.x2]="spoke.x2"
-                  [attr.y2]="spoke.y2"
-                  class="compass-spoke"
-                />
-              }
-
               <!-- Fil horaire : spirale reliant les heures successives, coupée là où le vent manque. -->
               @for (track of compassTracks(); track $index) {
                 <path [attr.d]="track" fill="none" class="compass-track" />
