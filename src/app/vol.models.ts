@@ -118,6 +118,8 @@ export interface SiteResult {
   /** Nombre d'heures volables durant l'horizon sélectionné. */
   goodHours: number;
   days: DayForecast[];
+  /** Les heures passées de la journée en cours, depuis minuit jusqu'à maintenant. */
+  currentHour?: WindHour[];
 }
 
 /** L'ensemble des données calculées et prêtes à afficher par Angular. */

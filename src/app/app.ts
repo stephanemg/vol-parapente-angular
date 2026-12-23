@@ -145,6 +145,23 @@ export class App implements OnInit, OnDestroy {
     // Le relevé courant n'apparaît que dans le contexte « En ce moment ».
     const points: ChartPoint[] = [];
     if (dayIndex === null) {
+      // Les heures passées de la journée, depuis minuit jusqu'à maintenant.
+      for (const hour of result.currentHour ?? []) {
+        points.push({
+          hourLabel: this.volService.formatHour(hour.hh),
+          dayLabel: null,
+          v: hour.v,
+          gust: hour.gust,
+          dir: hour.dir,
+          status: this.chartStatus(
+            this.volService.evaluateMoment(hour.v, hour.dir, { ...result.spot, gust: hour.gust }),
+          ),
+          orient: this.volService.orientationStatus(hour.dir, result.spot),
+          isObs: false, // Ce sont des prévisions passées, pas l'observation en direct.
+        });
+      }
+
+      // L'observation en direct (maintenant).
       points.push({
         hourLabel: 'obs',
         dayLabel: null,

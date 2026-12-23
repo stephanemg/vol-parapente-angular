@@ -303,6 +303,10 @@ describe('App', () => {
           windows: [],
         },
       ],
+      currentHour: [
+        { y: 2026, m: 12, d: 4, hh: 7, min: 0, t: '', v: 8, dir: 10, gust: 15 },
+        { y: 2026, m: 12, d: 4, hh: 8, min: 0, t: '', v: 10, dir: 20, gust: 18 },
+      ],
     };
   }
 
@@ -380,8 +384,10 @@ describe('App', () => {
 
     const app = fixture.componentInstance;
     expect(app.chartDayIndex()).toBeNull();
-    expect(app.chartPoints()).toHaveLength(1);
-    expect(app.chartPoints()[0].isObs).toBe(true);
+    // makeChartSite() a 2 heures passées + l'observation en direct.
+    expect(app.chartPoints()).toHaveLength(3);
+    // Le dernier point est l'observation en direct.
+    expect(app.chartPoints()[app.chartPoints().length - 1].isObs).toBe(true);
   });
 
   it('affiche les heures de prévision du jour quand on clique depuis PRÉVISIONS — AUJOURD\'HUI', async () => {

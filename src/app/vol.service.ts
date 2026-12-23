@@ -197,6 +197,12 @@ export class VolService {
         });
       }
 
+      // Les heures du jour en cours, depuis minuit jusqu'à maintenant (pour l'historique).
+      const today = this.addDays(now, 0);
+      const pastHours = forecast.hours.filter(
+        (hour) => this.sameDay(hour, today) && !this.isUpcomingHour(hour, now),
+      );
+
       results.push({
         spot,
         forecast,
@@ -208,6 +214,7 @@ export class VolService {
         source: current.source,
         goodHours,
         days,
+        currentHour: pastHours,
       });
     }
 
