@@ -361,6 +361,55 @@ describe('App', () => {
     expect(compiled.querySelector('.chart-panel')).toBeNull();
   });
 
+  it('affiche une observation unique dans le contexte « En ce moment »', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    // Le premier lien « Graphe » dans la zone EN CE MOMENT ouvre les observations uniquement.
+    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const app = fixture.componentInstance;
+    expect(app.chartDayIndex()).toBeNull();
+    expect(app.chartPoints()).toHaveLength(1);
+    expect(app.chartPoints()[0].isObs).toBe(true);
+  });
+
+  it('affiche les heures de prévision du jour quand on clique depuis PRÉVISIONS — AUJOURD\'HUI', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    // Le deuxième lien « Graphe » (dans PRÉVISIONS — AUJOURD'HUI) affiche le jour d'aujourd'hui.
+    const links = compiled.querySelectorAll('.chart-link');
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    (links[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const app = fixture.componentInstance;
+    expect(app.chartDayIndex()).toBe(0);
+    // makeChartSite() a 3 heures pour aujourd'hui, pas de point obs.
+    expect(app.chartPoints()).toHaveLength(3);
+    expect(app.chartPoints().every((p) => !p.isObs)).toBe(true);
+  });
+
   it('dessine une barre par heure, colorée selon le statut volable', async () => {
     fakeVolService.loadReport.mockResolvedValueOnce({
       ...fakeReport,
@@ -374,16 +423,21 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 
-    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    // On ouvre directement le graphe pour aujourd'hui (3 heures dans makeChartSite).
+    const app = fixture.componentInstance;
+    const result = app.report()?.results[0];
+    if (result !== undefined) {
+      app.openChart(result, 0);
+    }
     fixture.detectChanges();
 
-    // Une colonne par point : le relevé courant (« obs ») puis chaque heure de prévision.
-    expect(compiled.querySelectorAll('.chart-col').length).toBe(4);
-    expect(compiled.querySelector('.chart-col.is-obs')).not.toBeNull();
+    // Une colonne par heure de prévision, pas d'observation.
+    expect(compiled.querySelectorAll('.chart-col').length).toBe(3);
+    expect(compiled.querySelector('.chart-col.is-obs')).toBeNull();
 
     // Les barres portent la classe du statut et une hauteur en pourcentage.
     const bars = compiled.querySelectorAll<HTMLElement>('.chart-bar');
-    expect(bars.length).toBe(4);
+    expect(bars.length).toBe(3);
     for (const bar of bars) {
       expect(
         bar.classList.contains('ok') || bar.classList.contains('difficult') || bar.classList.contains('no'),
@@ -392,7 +446,6 @@ describe('App', () => {
     }
 
     // L'échelle du graphe est exposée et strictement positive.
-    const app = fixture.componentInstance;
     expect(app.chartScale()).toBeGreaterThan(0);
   });
 
@@ -410,15 +463,19 @@ describe('App', () => {
     fixture.detectChanges();
 
     const app = fixture.componentInstance;
-    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    // On ouvre directement le graphe pour aujourd'hui (3 heures dans makeChartSite).
+    const result = app.report()?.results[0];
+    if (result !== undefined) {
+      app.openChart(result, 0);
+    }
     fixture.detectChanges();
 
-    // Les points du graphe : « obs » + les heures de prévision.
-    expect(app.chartPoints()).toHaveLength(4);
+    // Les points du graphe : les heures de prévision uniquement.
+    expect(app.chartPoints()).toHaveLength(3);
 
     // Une bague par point, chaque couronne plus éloignée que la précédente.
     const radii = app.compassRingRadii();
-    expect(radii).toHaveLength(4);
+    expect(radii).toHaveLength(3);
     for (let i = 1; i < radii.length; i += 1) {
       expect(radii[i]).toBeGreaterThan(radii[i - 1]);
     }
@@ -437,9 +494,11 @@ describe('App', () => {
       expect(sector.status === 'ok' || sector.status === 'limit').toBe(true);
     }
 
-    // Les graduations horaires commencent par « obs » puis suivent les heures clés.
+    // Les graduations horaires suivent les heures clés du jour sélectionné.
     const ticks = app.compassTimeTicks();
-    expect(ticks[0].text).toBe('obs');
+    expect(ticks.length).toBeGreaterThan(0);
+    // makeChartSite() a des heures à 9h, 10h et 11h ; le format est "9h", "10h", etc.
+    expect(ticks[0].text).toMatch(/^\d+h$/); // Une heure au format numérique avec h.
   });
 });
 

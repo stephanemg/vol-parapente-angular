@@ -117,12 +117,22 @@ export class App implements OnInit, OnDestroy {
   /** Site dont le panneau « Graphe » est ouvert ; null quand il est fermé. */
   readonly chartResult = signal<SiteResult | null>(null);
 
+  /**
+   * Indice du jour affiché dans le graphe :
+   * - `null` → observations passées et présentes uniquement (zone « En ce moment »)
+   * - `0` → prévisions d'aujourd'hui
+   * - `1`, `2`, ... → prévisions du jour correspondant dans result.days
+   */
+  readonly chartDayIndex = signal<number | null>(null);
+
   /** Index du point survolé (graphe en barres ou rose des vents) pour la surbrillance croisée. */
   readonly hoverPointIndex = signal<number | null>(null);
 
   /**
-   * Points du graphe : d'abord le relevé courant, puis chaque heure de prévision
-   * dans l'horizon affiché, colorée selon les mêmes règles que les badges.
+   * Points du graphe : le relevé courant puis les heures de prévision filtrées selon
+   * le contexte d'ouverture (`chartDayIndex`).
+   * - `null` → observations uniquement (« En ce moment »)
+   * - `0..N` → prévisions du jour correspondant dans result.days
    */
   readonly chartPoints = computed<ChartPoint[]>(() => {
     const result = this.chartResult();
@@ -130,8 +140,12 @@ export class App implements OnInit, OnDestroy {
       return [];
     }
 
-    const points: ChartPoint[] = [
-      {
+    const dayIndex = this.chartDayIndex();
+
+    // Le relevé courant n'apparaît que dans le contexte « En ce moment ».
+    const points: ChartPoint[] = [];
+    if (dayIndex === null) {
+      points.push({
         hourLabel: 'obs',
         dayLabel: null,
         v: result.speed,
@@ -145,10 +159,12 @@ export class App implements OnInit, OnDestroy {
         ),
         orient: this.volService.orientationStatus(result.direction, result.spot),
         isObs: true,
-      },
-    ];
+      });
+    }
 
-    for (const day of result.days) {
+    // Les heures de prévision du jour sélectionné (si un jour est choisi).
+    if (dayIndex !== null && dayIndex < result.days.length) {
+      const day = result.days[dayIndex];
       let first = true;
       for (const hour of day.hours) {
         points.push({
@@ -351,23 +367,25 @@ export class App implements OnInit, OnDestroy {
       : Math.round(base * 10) / 10;
   }
 
-  /** Ouvre le panneau du graphe horaire pour un site. */
-  openChart(result: SiteResult): void {
+  /** Ouvre le panneau du graphe horaire pour un site et un jour donnés. */
+  openChart(result: SiteResult, dayIndex: number | null = null): void {
     this.chartResult.set(result);
+    this.chartDayIndex.set(dayIndex);
     this.scrollToChart();
   }
 
   /** Ferme le panneau du graphe horaire. */
   closeChart(): void {
     this.chartResult.set(null);
+    this.chartDayIndex.set(null);
   }
 
   /** Ouvre le graphe d'un site listé sans résultat complet (carte des orientations). */
   openChartForSpot(spot: Spot): void {
     const result = this.report()?.results.find((candidate) => candidate.spot === spot);
     if (result !== undefined) {
-      this.chartResult.set(result);
-      this.scrollToChart();
+      // Par défaut, on ouvre les observations uniquement.
+      this.openChart(result, null);
     }
   }
 

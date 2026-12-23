@@ -299,8 +299,8 @@
               } @else {
                 <span class="name">{{ result.spot.nom }}</span>
               }
-              <!-- Le lien ouvre le graphe horaire des observations et prévisions du site. -->
-              <button type="button" class="chart-link" (click)="openChart(result)">Graphe</button>
+              <!-- Le lien ouvre le graphe des observations en direct (zone « En ce moment »). -->
+              <button type="button" class="chart-link" (click)="openChart(result, null)">Graphe</button>
               <span class="badge" [class]="'badge ' + currentBadgeClass(result)">
                 {{ currentBadge(result) }}
               </span>
@@ -344,8 +344,8 @@
                   } @else {
                     <span class="name">{{ result.spot.nom }}</span>
                   }
-                  <!-- Le lien ouvre le graphe horaire du site pour aujourd'hui. -->
-                  <button type="button" class="chart-link" (click)="openChart(result)">
+                  <!-- Le lien ouvre le graphe des prévisions pour aujourd'hui. -->
+                  <button type="button" class="chart-link" (click)="openChart(result, dayIndex)">
                     Graphe
                   </button>
                   <span class="badge" [class]="'badge ' + forecastBadgeClass(siteDay, result.spot)">
@@ -401,8 +401,8 @@
                     } @else {
                       <span class="name">{{ result.spot.nom }}</span>
                     }
-                    <!-- Le lien ouvre le graphe horaire du site pour ce jour. -->
-                    <button type="button" class="chart-link" (click)="openChart(result)">
+                    <!-- Le lien ouvre le graphe des prévisions pour ce jour. -->
+                    <button type="button" class="chart-link" (click)="openChart(result, dayIndex)">
                       Graphe
                     </button>
                     <span
