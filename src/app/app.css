@@ -599,7 +599,8 @@ a.name {
   fill: var(--green);
 }
 
-.compass-dot.limit {
+/* Orange pour les conditions difficiles (force limite ou orientation limite). */
+.compass-dot.difficult {
   fill: var(--orange);
 }
 

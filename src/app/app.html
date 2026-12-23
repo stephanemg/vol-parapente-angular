@@ -195,14 +195,14 @@
                 <path [attr.d]="track" fill="none" class="compass-track" />
               }
 
-              <!-- Marqueurs horaires colorés selon l'orientation face au site ; gros point cerclé = obs. -->
+              <!-- Marqueurs horaires colorés selon la force du vent (comme les barres) ; gros point cerclé = obs. -->
               @for (point of chartPoints(); track $index) {
                 @if (point.dir !== null) {
                   <circle
                     [attr.cx]="chartDotX(point, $index)"
                     [attr.cy]="chartDotY(point, $index)"
                     [attr.r]="compassDotRadius(point, $index)"
-                    class="compass-dot {{ point.orient }}"
+                    class="compass-dot {{ point.status }}"
                     [class.compass-obs]="point.isObs"
                     (mouseenter)="hoverPointIndex.set($index)"
                     (mouseleave)="hoverPointIndex.set(null)"
