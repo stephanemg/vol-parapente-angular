@@ -8,6 +8,7 @@ import {
   SiteResult,
   Spot,
 } from './vol.models';
+import { AuthService } from './auth.service';
 import { CookieService } from './cookie.service';
 import { VolService } from './vol.service';
 
@@ -20,8 +21,13 @@ interface ChartPoint {
   v: number | null;
   gust: number | null;
   dir: number | null;
-  /** Couleur de la barre : vert OK, orange limite/difficile, rouge non volable. */
+  /** Couleur des points dans la rose des vents : reflète l'évaluation complète,
+   * orientation comprise. Si l'orientation est correcte (« ok »), reflète la force du vent ;
+   * sinon suit la couleur d'orientation (limite = orange, hors secteur = rouge). */
   status: 'ok' | 'difficult' | 'no';
+
+  /** Couleur des barres du graphe : la force du vent seule, jamais l'orientation. */
+  barStatus: 'weak' | 'ok' | 'difficult' | 'no';
   /** Couleur du marqueur sur la rose des vents : orientation seule face aux secteurs du site. */
   orient: 'ok' | 'limit' | 'no';
   /** Vrai pour le relevé d'observation, distinct des heures de prévision. */
@@ -79,6 +85,9 @@ export class App implements OnInit, OnDestroy {
 
   /** Consentement aux cookies et ville mémorisée, conservés un an dans le navigateur. */
   private readonly cookieService = inject(CookieService);
+
+  /** Service d'authentification administrateur (login, session, mot de passe). */
+  private readonly authService = inject(AuthService);
 
   /** Paramètres de recherche : rayon en km et nombre de jours de prévisions. */
   readonly searchParams = signal({ radiusKm: 100, daysToShow: 3 });
@@ -156,6 +165,7 @@ export class App implements OnInit, OnDestroy {
           status: this.chartStatus(
             this.volService.evaluateMoment(hour.v, hour.dir, { ...result.spot, gust: hour.gust }),
           ),
+          barStatus: this.volService.windForceStatus(hour.v),
           orient: this.volService.orientationStatus(hour.dir, result.spot),
           isObs: false, // Ce sont des prévisions passées, pas l'observation en direct.
         });
@@ -174,6 +184,7 @@ export class App implements OnInit, OnDestroy {
             gust: result.gust,
           }),
         ),
+        barStatus: this.volService.windForceStatus(result.speed),
         orient: this.volService.orientationStatus(result.direction, result.spot),
         isObs: true,
       });
@@ -193,6 +204,7 @@ export class App implements OnInit, OnDestroy {
           status: this.chartStatus(
             this.volService.evaluateMoment(hour.v, hour.dir, { ...result.spot, gust: hour.gust }),
           ),
+          barStatus: this.volService.windForceStatus(hour.v),
           orient: this.volService.orientationStatus(hour.dir, result.spot),
           isObs: false,
         });
@@ -435,6 +447,22 @@ export class App implements OnInit, OnDestroy {
     const gust = point.gust === null ? 'rafales inconnues' : `rafales ${point.gust} km/h`;
     const dir = point.dir === null ? 'direction inconnue' : `vent de ${point.dir}°`;
     return `${point.isObs ? 'Relevé courant' : point.hourLabel} · ${speed} · ${gust} · ${dir}`;
+  }
+
+  /**
+   * Couleur des points dans la rose des vents : si l'orientation est correcte (« ok »),
+   * reflète la force du vent (barStatus) ; sinon suit l'orientation seule.
+   */
+  compassDotColor(point: ChartPoint): 'weak' | 'ok' | 'difficult' | 'no' {
+    // Si l'orientation est correcte, on utilise la couleur de la force du vent (barres).
+    if (point.orient === 'ok') {
+      return point.barStatus;
+    }
+    // Sinon, on suit la couleur d'orientation : limite = orange (difficult), hors secteur = rouge (no).
+    if (point.orient === 'limit') {
+      return 'difficult';
+    }
+    return 'no';
   }
 
   /** Position (x, y) d'un angle horaire sur la rose des vents, rayon donné. */
@@ -789,5 +817,25 @@ export class App implements OnInit, OnDestroy {
     return day.windows.some((window) =>
       this.volService.getWindowAnnotations(window, spot).includes('conditions difficiles'),
     );
+  }
+
+  /** Indique si un administrateur est connecté (réactif pour le template). */
+  readonly isAdmin = computed(() => this.authService.isAuthenticated());
+
+  /** Ouvre le formulaire de connexion admin. */
+  openLogin(): void {
+    // À implémenter avec un modal ou une page dédiée
+    alert('Fonctionnalité de connexion à implémenter');
+  }
+
+  /** Déconnecte l'administrateur. */
+  logoutAdmin(): void {
+    this.authService.logout();
+  }
+
+  /** Synchronise les sites depuis SpotAiR (placeholder). */
+  async syncSpotAir(): Promise<void> {
+    // À implémenter : récupérer les données SpotAiR et mettre à jour le cache local
+    alert('Fonctionnalité de synchronisation à implémenter');
   }
 }

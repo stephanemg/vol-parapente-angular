@@ -85,6 +85,16 @@
 
     <!-- aria-live permet aux lecteurs d'écran d'annoncer le chargement. -->
     <p class="status" aria-live="polite">{{ statusMessage() }}</p>
+
+    <!-- Boutons d'administration (visibles uniquement si admin connecté). -->
+    <div class="admin-controls">
+      @if (isAdmin()) {
+        <button type="button" class="btn-admin sync" (click)="syncSpotAir()" title="Synchroniser les sites depuis SpotAiR">🔄 Synchro SpotAiR</button>
+        <button type="button" class="btn-admin logout" (click)="logoutAdmin()" title="Se déconnecter">👤 Déconnexion</button>
+      } @else {
+        <button type="button" class="btn-admin login" (click)="openLogin()" title="Connexion administrateur">🔐 Connexion admin</button>
+      }
+    </div>
   </header>
 
   <!-- Barre de progression visible uniquement pendant le chargement des prévisions. -->
@@ -140,7 +150,7 @@
                   <!-- ligne de repère à 15 km/h, continue d'une colonne à l'autre -->
                   <span class="chart-ref-line" [style.bottom.%]="chartRefLineBottom()"></span>
                   <div
-                    class="chart-bar {{ point.status }}"
+                    class="chart-bar {{ point.barStatus }}"
                     [style.height.%]="chartBarHeight(point)"
                   ></div>
                   @if (point.gust !== null && chartGustHeight(point) > 0) {
@@ -154,13 +164,14 @@
           </div>
 
           <p class="muted">
-            Barre colorée : vent moyen · pointillés : rafales · trait repère à 15 km/h. Vert =
-            volable, orange = limite ou difficile, rouge = non volable.
+            Barre colorée : vent moyen · pointillés : rafales · trait repère à 15 km/h. La couleur
+            des barres reflète la force du vent seule (bleu = faible, vert = OK, orange = limite/difficile, rouge = hors plage) ; l'orientation n'intervient que dans les points de la rose des vents.
             @if (chartDayIndex() === null) { Relevés passés et présents. } @else { Prévisions par
             Open-Meteo. } Survolez une colonne pour le détail.
           </p>
 
           <div class="chart-legend" aria-hidden="true">
+            <span><i class="swatch weak"></i> faible</span>
             <span><i class="swatch ok"></i> volable</span>
             <span><i class="swatch difficult"></i> limite / difficile</span>
             <span><i class="swatch no"></i> non volable</span>
@@ -202,7 +213,7 @@
                     [attr.cx]="chartDotX(point, $index)"
                     [attr.cy]="chartDotY(point, $index)"
                     [attr.r]="compassDotRadius(point, $index)"
-                    class="compass-dot {{ point.status }}"
+                    class="compass-dot {{ compassDotColor(point) }}"
                     [class.compass-obs]="point.isObs"
                     (mouseenter)="hoverPointIndex.set($index)"
                     (mouseleave)="hoverPointIndex.set(null)"

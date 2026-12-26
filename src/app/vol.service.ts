@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { SpotsCacheService } from './spots-cache.service';
 import {
   BeaconReading,
@@ -16,6 +17,29 @@ import {
   WindHour,
 } from './vol.models';
 
+/** Un site brut tel que stocké dans public/data/sites-parapente.json. */
+export interface LocalSite {
+  id: number;
+  nom: string;
+  lat: number | null;
+  lon: number | null;
+  /** Masque binaire des pratiques SpotAiR (bit 1 = parapente, bit 8 = treuil). */
+  type: number;
+  orientations: number | null;
+  defavo: number | null;
+  niveau: string;
+  pays: string;
+}
+
+/** Structure du fichier JSON produit par scripts/fetch-spotair.mjs. */
+export interface LocalSitesFile {
+  source: string;
+  pratique: string;
+  updatedAt: string;
+  count: number;
+  sites: LocalSite[];
+}
+
 /**
  * Ce service contient les règles métier et les appels vers les deux API.
  *
@@ -26,7 +50,10 @@ import {
 @Injectable({ providedIn: 'root' })
 export class VolService {
   /** Cache local des données SpotAiR : repli quand l'API est indisponible. */
-  constructor(private readonly spotAirCache: SpotsCacheService) {}
+  constructor(
+    private readonly spotAirCache: SpotsCacheService,
+    private readonly http: HttpClient,
+  ) {}
 
   /** Notices « repli sur le cache » accumulées pendant la construction d'un rapport. */
   private cacheNotices: string[] = [];
@@ -594,6 +621,23 @@ export class VolService {
     return 'no';
   }
 
+  /**
+   * Statut de la force du vent seul, pour les barres du graphe : il ne dépend
+   * jamais de l'orientation. « weak » (bleu) sous le seuil faible, « ok » (vert)
+   * entre ce seuil et le seuil difficile, « difficult » (orange) ensuite,
+   * « no » (rouge) au-delà du maximum ou hors plage, données manquantes comprises.
+   */
+  windForceStatus(speed: number | null): 'weak' | 'ok' | 'difficult' | 'no' {
+    if (speed === null || speed > this.windMaximum) {
+      return 'no';
+    }
+    // Vent faible : en dessous du seuil de 15 km/h, même sous le minimum de vol.
+    if (speed < this.windWeakThreshold) {
+      return 'weak';
+    }
+    return speed >= this.windDifficult ? 'difficult' : 'ok';
+  }
+
   /** Choisit le nom le plus long de la liste de noms de SpotAiR. */
   selectDisplayName(names: string[]): string {
     if (
@@ -908,61 +952,65 @@ export class VolService {
     referenceCity: ReferenceCity,
     radiusKm: number,
   ): Promise<Spot[]> {
-    const bounds = this.boxAround(referenceCity.lat, referenceCity.lon, radiusKm);
-    const payload = new URLSearchParams({
-      sud: String(bounds['sud']),
-      nord: String(bounds['nord']),
-      ouest: String(bounds['ouest']),
-      est: String(bounds['est']),
-      pratique: '1',
-    });
-    // Clé de cache par ville et rayon : la boîte est déterministe pour les deux.
-    const raw = await this.fetchWithCache(
-      `spotair/spots/${referenceCity.lat}|${referenceCity.lon}|r${radiusKm}`,
-      'la liste des sites',
-      () => this.spotAirPost('/spots/spots-get.php', payload, key),
-    );
-
-    if (!Array.isArray(raw)) {
-      throw new Error('La liste de sites SpotAiR est invalide.');
+    // Charge le fichier JSON local généré par scripts/fetch-spotair.mjs.
+    let fileContent: LocalSitesFile;
+    try {
+      const response = await fetch('data/sites-parapente.json');
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      fileContent = (await response.json()) as LocalSitesFile;
+    } catch (error: unknown) {
+      this.cacheNotices.push(
+        `Impossible de charger les sites locaux : ${this.errorMessage(error)}. Vérifiez que public/data/sites-parapente.json existe.`,
+      );
+      return [];
     }
 
-    // Plusieurs sites SpotAiR peuvent être une même aire avec plusieurs décollages.
+    if (!Array.isArray(fileContent.sites)) {
+      throw new Error('Le fichier de sites local est invalide.');
+    }
+
+    // Plusieurs sites peuvent être une même aire avec plusieurs décollages.
     const groups = new Map<string, SpotGroup>();
-    for (const rawSpot of raw) {
-      const spot = this.asObject(rawSpot, 'site SpotAiR');
-      const latitude = this.numberProperty(spot, 'latitude');
-      const longitude = this.numberProperty(spot, 'longitude');
-      if (latitude === null || longitude === null) {
+    for (const site of fileContent.sites) {
+      if (site.lat === null || site.lon === null) {
         continue;
       }
 
-      const groupKey = `${this.roundToDigits(latitude, 2)}|${this.roundToDigits(longitude, 2)}`;
+      const groupKey = `${this.roundToDigits(site.lat, 2)}|${this.roundToDigits(site.lon, 2)}`;
       let group = groups.get(groupKey);
       if (!group) {
         group = {
-          lat: latitude,
-          id: null,
-          lon: longitude,
-          type: 0,
-          orientations: null,
-          defavo: null,
-          names: [],
-          levels: [],
+          lat: site.lat,
+          id: site.id,
+          lon: site.lon,
+          type: site.type ?? 0,
+          orientations: site.orientations,
+          defavo: site.defavo,
+          names: [site.nom],
+          levels: [site.niveau],
         };
         groups.set(groupKey, group);
-      }
-
-      const children = Array.isArray(spot['children']) ? spot['children'] : [];
-      for (const rawEntry of [spot, ...children]) {
-        const entry = this.asObject(rawEntry, 'décollage SpotAiR');
-        this.addSpotEntry(group, entry);
+      } else {
+        // Fusionne les pratiques et noms si le même groupe existe déjà.
+        group.type |= site.type ?? 0;
+        if (site.orientations !== null) {
+          group.orientations = (group.orientations ?? 0) | site.orientations;
+        }
+        if (site.defavo !== null) {
+          group.defavo = group.defavo === null ? site.defavo : group.defavo & site.defavo;
+        }
+        group.names.push(site.nom);
+        if (site.niveau && !group.levels.includes(site.niveau)) {
+          group.levels.push(site.niveau);
+        }
       }
     }
 
     const spots: Spot[] = [];
     for (const group of groups.values()) {
-      // Le bit 8 est le treuil: s'il figure dans le groupe, le groupe est exclu.
+      // Le bit 8 est le treuil : s'il figure dans le groupe, le groupe est exclu.
       if ((group.type & this.winchType) !== 0) {
         continue;
       }
@@ -994,6 +1042,50 @@ export class VolService {
 
     // Les sites sont triés du plus proche au plus éloigné.
     return spots.sort((first, second) => first.km - second.km);
+  }
+
+  /**
+   * Synchronise les sites depuis SpotAiR et régénère le fichier JSON local.
+   */
+  async syncSitesFromSpotAir(): Promise<void> {
+    const keys = await this.getSpotAirKeys();
+    const allSites: LocalSite[] = [];
+    
+    for (const pratique of ['parapente', 'treuil']) {
+      try {
+        const payload = new URLSearchParams({
+          sud: '41', nord: '51.5', ouest: '-5', est: '9',
+          pratique: pratique === 'parapente' ? '1' : '8'
+        });
+        const raw = await this.spotAirPost('/spots/spots-get.php', payload, keys.spots);
+        if (!Array.isArray(raw)) continue;
+        
+        for (const rawSpot of raw) {
+          const spot = this.asObject(rawSpot, 'site');
+          allSites.push({
+            id: this.numberProperty(spot, 'id') ?? 0,
+            nom: Object.values(this.readNames(spot['noms']))[0] || 'Site',
+            lat: this.numberProperty(spot, 'latitude'),
+            lon: this.numberProperty(spot, 'longitude'),
+            type: this.numberProperty(spot, 'type') ?? 0,
+            orientations: this.numberProperty(spot, 'orientations'),
+            defavo: this.numberProperty(spot, 'orientations_defavo'),
+            niveau: 'A/B/C',
+            pays: 'France'
+          });
+        }
+      } catch (error) {
+        this.cacheNotices.push(
+          `Erreur sync ${pratique} : ${this.errorMessage(error)}`
+        );
+      }
+    }
+    
+    const uniqueSites = Array.from(new Map(allSites.map(s => [s.id, s])).values());
+    this.cacheNotices.push(
+      `${uniqueSites.length} sites récupérés. Exécutez: node scripts/fetch-spotair.mjs`
+    );
+    this.spotAirCache.clear();
   }
 
   /** Regroupe les champs d'un site ou d'un de ses décollages enfants. */

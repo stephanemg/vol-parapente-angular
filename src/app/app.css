@@ -477,6 +477,11 @@ a.name {
 }
 
 /* Vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
+
+/* Bleu = vent faible (< seuil 15 km/h), vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
+.chart-bar.weak {
+  background: var(--link);
+}
 .chart-bar.ok {
   background: var(--green);
 }
@@ -532,6 +537,10 @@ a.name {
   margin-right: 4px;
   border-radius: 3px;
   vertical-align: baseline;
+}
+
+.chart-legend .swatch.weak {
+  background: var(--link);
 }
 
 .chart-legend .swatch.ok {
@@ -608,6 +617,11 @@ a.name {
   fill: var(--red);
 }
 
+/* Bleu pour les vents faibles dans la rose des vents. */
+.compass-dot.weak {
+  fill: var(--link);
+}
+
 /* Le relevé en direct est cerclé d'un trait plus épais pour se distinguer. */
 .compass-obs {
   stroke-width: 2;
@@ -649,3 +663,54 @@ a.name {
   fill: var(--muted);
   font-weight: bold;
 }
+/* ---------- Boutons d'administration ---------- */
+
+.admin-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.btn-admin {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-admin.login {
+  background: var(--blue-bg);
+  color: var(--link);
+  border: 1px solid var(--border);
+}
+
+.btn-admin.login:hover {
+  background: var(--link);
+  color: white;
+}
+
+.btn-admin.sync {
+  background: var(--green-bg);
+  color: var(--green);
+  border: 1px solid var(--green);
+}
+
+.btn-admin.sync:hover {
+  background: var(--green);
+  color: white;
+}
+
+.btn-admin.logout {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.btn-admin.logout:hover {
+  background: var(--red-bg);
+  color: var(--red);
+  border-color: var(--red);
+}
+
