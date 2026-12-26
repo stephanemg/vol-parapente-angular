@@ -85,16 +85,6 @@
 
     <!-- aria-live permet aux lecteurs d'écran d'annoncer le chargement. -->
     <p class="status" aria-live="polite">{{ statusMessage() }}</p>
-
-    <!-- Boutons d'administration (visibles uniquement si admin connecté). -->
-    <div class="admin-controls">
-      @if (isAdmin()) {
-        <button type="button" class="btn-admin sync" (click)="syncSpotAir()" title="Synchroniser les sites depuis SpotAiR">🔄 Synchro SpotAiR</button>
-        <button type="button" class="btn-admin logout" (click)="logoutAdmin()" title="Se déconnecter">👤 Déconnexion</button>
-      } @else {
-        <button type="button" class="btn-admin login" (click)="openLogin()" title="Connexion administrateur">🔐 Connexion admin</button>
-      }
-    </div>
   </header>
 
   <!-- Barre de progression visible uniquement pendant le chargement des prévisions. -->

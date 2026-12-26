@@ -1,716 +1,669 @@
-/* :host désigne l'élément <app-root> que Angular ajoute dans index.html. */
-:host {
-  display: block;
-}
-
-/* La largeur maximale garde les lignes lisibles sur un écran d'ordinateur. */
-main {
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-h1 {
-  margin: 0 0 2px;
-  font-size: 21px;
-}
-
-h2 {
-  margin: 0 0 10px;
-  font-size: 17px;
-}
-
-h3 {
-  margin: 14px 0 6px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-/* Le méta-texte et le statut sont moins proéminents que les données de vol. */
-.meta,
-.status {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-/* Le champ « Ville » se démarque des contrôles numériques de 82 px. */
-.city-search {
-  position: relative;
-}
-
-.city-search input {
-  width: 172px;
-  text-align: left;
-}
-
-.suggestions {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 30;
-  min-width: 260px;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
-}
-
-.suggestions li + li {
-  margin-top: 2px;
-}
-
-.suggestions button {
-  width: 100%;
-  min-height: 36px;
-  padding: 4px 10px;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  font-weight: 500;
-}
-
-.suggestions button:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 8px;
-}
-
-.controls label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-/* Message d'erreur de champ, affiché près du contrôle quand il est invalide. */
-.field-error {
-  color: var(--red);
-  font-size: 13px;
-}
-
-/* Les contrôles de 44 px sont assez grands pour une utilisation tactile. */
-input,
-select,
-button {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-}
-
-input {
-  width: 82px;
-  text-align: center;
-}
-
-button {
-  font-weight: 650;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-button:active {
-  opacity: 0.75;
-}
-
-.status {
-  min-height: 19px;
-}
-
-/* Chaque section du rapport est présentée dans une carte. */
-.card {
-  margin: 0 0 12px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: var(--panel);
-  transition: opacity 0.25s ease;
-}
-
-/* Pendant le rafraîchissement, les cartes s'estompent pour signaler la mise à jour. */
-.is-loading .card {
-  opacity: 0.4;
-  pointer-events: none;
-}
-
-.site {
-  padding: 11px 0;
-  border-top: 1px solid var(--border);
-}
-
-.site:first-of-type {
-  padding-top: 1px;
-  border-top: 0;
-}
-
-.site-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 7px;
-}
-
-.distance {
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.name {
-  font-weight: 700;
-}
-
-/* Le nom du site devient un lien vers sa page SpotAiR, en bleu comme un lien classique. */
-a.name {
-  color: var(--link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* Les classes de badge donnent la même couleur au statut direct et aux jours. */
-.badge {
-  margin-left: auto;
-  padding: 2px 9px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.ok {
-  color: var(--green);
-  background: var(--green-bg);
-}
-
-.difficult {
-  color: var(--amber);
-  background: var(--amber-bg);
-}
-
-.no {
-  color: var(--red);
-  background: var(--red-bg);
-}
-
-.orientation {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 7px;
-  background: var(--blue-bg);
-  color: var(--text);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.details {
-  margin-top: 5px;
-  font-size: 13.5px;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.day {
-  margin-top: 9px;
-}
-
-.day-title {
-  margin: 5px 0 3px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.window {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 7px;
-  padding: 3px 0;
-  font-size: 13.5px;
-}
-
-.period {
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.warning {
-  color: var(--amber);
-  font-size: 12.5px;
-}
-
-.wind {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.empty {
-  color: var(--muted);
-  font-size: 13px;
-  font-style: italic;
-}
-
-.error {
-  margin: 0 0 12px;
-  padding: 11px 13px;
-  border: 1px solid var(--red);
-  border-radius: 12px;
-  background: var(--red-bg);
-  color: var(--red);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.footer {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* Pied de page : copyright et contact, aligné sur la largeur du contenu principal. */
-.copyright {
-  max-width: 900px;
-  margin: 16px auto 24px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-}
-
-.copyright p {
-  margin: 3px 0;
-}
-
-.copyright a {
-  color: var(--link);
-}
-
-/* Lien discret du pied de page pour changer la réponse aux cookies. */
-.cookie-reset {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: var(--link);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.orientation-row {
-  padding: 5px 0;
-  border-top: 1px dashed var(--border);
-}
-
-/* Barre de progression indéterminée pendant le chargement des prévisions. */
-.loading-bar {
-  position: relative;
-  height: 3px;
-  margin-top: 12px;
-  border-radius: 999px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-/* Le segment glisse en boucle ; l'animation reste discrète, sans rebond. */
-.loading-bar::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 35%;
-  border-radius: inherit;
-  background: var(--muted);
-  animation: loading-slide 1.2s ease-in-out infinite;
-}
-
-@keyframes loading-slide {
-  from {
-    transform: translateX(-110%);
-  }
-  to {
-    transform: translateX(390%);
-  }
-}
-
-/* Les utilisateurs sensibles au mouvement reçoivent une barre statique. */
-@media (prefers-reduced-motion: reduce) {
-  .loading-bar::after {
-    animation: none;
-    width: 100%;
-    opacity: 0.5;
-  }
-
-  .card {
-    transition: none;
-  }
-}
-
-/* Popup de consentement : barre fixe au bas de la page, au-dessus du contenu. */
-.cookie-banner {
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  z-index: 40;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: var(--panel);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
-}
-
-.cookie-banner h2 {
-  margin-bottom: 6px;
-}
-
-.cookie-banner p {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.cookie-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* ---------- Graphe horaire des observations et prévisions ---------- */
-
-/* Petit bouton « Graphe » aligné avec les badges dans chaque titre de site. */
-.chart-link {
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--blue-bg);
-  color: var(--link);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.chart-link:hover {
-  border-color: var(--link);
-}
-
-/* Le panneau se comporte comme une carte : la classe .card fournit déjà le cadre. */
-.chart-panel .chart-scale {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* Défilement horizontal quand l'horizon couvre plusieurs jours. */
-.chart {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  overflow-x: auto;
-  padding-top: 4px;
-  border-bottom: 1px solid var(--border);
-}
-
-/* Chaque colonne tient une heure : étiquette du jour éventuelle, tracé, heure. */
-.chart-col {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  min-width: 34px;
-}
-
-/* Le relevé d'observation est signalé en bleu pour le distinguer des prévisions. */
-.chart-col.is-obs .chart-hour {
-  color: var(--link);
-  font-weight: 600;
-}
-
-/* Surbrillance croisée quand l'heure correspondante est survolée sur la rose des vents. */
-.chart-col.is-highlight {
-  background: var(--blue-bg);
-  border-radius: 6px;
-}
-
-.chart-day {
-  height: 14px;
-  max-width: 72px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-/* Zone de dessin : hauteur fixe pour que les hauteurs en % des barres soient lisibles. */
-.chart-plot {
-  position: relative;
-  width: 26px;
-  height: 140px;
-}
-
-/* La barre s'ancre en bas et sa hauteur vient du style inline calculé par le composant. */
-.chart-bar {
-  position: absolute;
-  bottom: 0;
-  left: 7px;
-  width: 12px;
-  min-height: 2px;
-  border-radius: 3px 3px 0 0;
-}
-
-/* Vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
-
-/* Bleu = vent faible (< seuil 15 km/h), vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
-.chart-bar.weak {
-  background: var(--link);
-}
-.chart-bar.ok {
-  background: var(--green);
-}
-
-.chart-bar.difficult {
-  background: var(--orange);
-}
-
-.chart-bar.no {
-  background: var(--red);
-}
-
-/* Trait horizontal des rafales : sa position (bottom %) est calculée par le composant. */
-.chart-gust {
-  position: absolute;
-  left: 2px;
-  width: 22px;
-  height: 0;
-  border-top: 2px dashed var(--muted);
-}
-
-/* Ligne de repère à 15 km/h : trait bleu bien visible, tracé au-dessus des barres. */
-.chart-ref-line {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 0;
-  border-top: 2px solid var(--link);
-  opacity: 0.65;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.chart-hour {
-  padding-top: 3px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-/* Légende : pastille de couleur suivie du texte. */
-.chart-legend {
-  display: flex;
-  gap: 14px;
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.chart-legend .swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 4px;
-  border-radius: 3px;
-  vertical-align: baseline;
-}
-
-.chart-legend .swatch.weak {
-  background: var(--link);
-}
-
-.chart-legend .swatch.ok {
-  background: var(--green);
-}
-
-.chart-legend .swatch.difficult {
-  background: var(--orange);
-}
-
-.chart-legend .swatch.no {
-  background: var(--red);
-}
-
-/* Rose des vents « bagues horaires » : une bague par heure, du centre vers l'extérieur. */
-.compass {
-  display: flex;
-  justify-content: center;
-  margin-top: 12px;
-}
-
-.compass-svg {
-  width: 100%;
-  max-width: 480px;
-  height: auto;
-}
-
-/* Disque de fond rouge : tout le disque = domaines hors orientation favorable. */
-.compass-bg {
-  fill: var(--red-bg);
-}
-
-/* Parts de disque translucides : vert secteur idéal, orange marge tolérée ±10°. */
-.compass-wedge.ok {
-  fill: var(--green);
-  opacity: 0.3;
-}
-
-.compass-wedge.limit {
-  fill: var(--orange);
-  opacity: 0.35;
-}
-
-/* Bagues horaires : gris adapté au thème (moyen en clair, foncé en sombre). */
-.compass-ring {
-  stroke: var(--ring);
-  stroke-width: 1;
-}
-
-/* Fil horaire : relie les heures successives, coupé là où le vent manque. */
-.compass-track {
-  stroke: var(--text);
-  stroke-width: 1;
-  opacity: 0.4;
-}
-
-/* Marqueurs horaires, colorés selon l'orientation face aux secteurs du site. */
-.compass-dot {
-  stroke: var(--panel);
-  stroke-width: 1;
-  cursor: pointer;
-}
-
-.compass-dot.ok {
-  fill: var(--green);
-}
-
-/* Orange pour les conditions difficiles (force limite ou orientation limite). */
-.compass-dot.difficult {
-  fill: var(--orange);
-}
-
-.compass-dot.no {
-  fill: var(--red);
-}
-
-/* Bleu pour les vents faibles dans la rose des vents. */
-.compass-dot.weak {
-  fill: var(--link);
-}
-
-/* Le relevé en direct est cerclé d'un trait plus épais pour se distinguer. */
-.compass-obs {
-  stroke-width: 2;
-}
-
-/* Axe vertical de l'échelle horaire, à droite du disque. */
-.compass-time-axis {
-  stroke: var(--border);
-  stroke-width: 1;
-}
-
-/* Traits de graduation alignés sur chaque bague ; midi et minuit se détachent. */
-.compass-time-tick {
-  stroke: var(--muted);
-  stroke-width: 1.2;
-}
-
-.compass-time-tick.is-major {
-  stroke: var(--text);
-  stroke-width: 1.8;
-}
-
-/* Libellés de l'échelle horaire, avec halo pour rester lisibles au-dessus des bagues. */
-.compass-time-label {
-  fill: var(--muted);
-  font-weight: 600;
-  paint-order: stroke;
-  stroke: var(--panel);
-  stroke-width: 3px;
-}
-
-.compass-time-label.is-major {
-  fill: var(--text);
-  font-weight: 700;
-}
-
-/* Points cardinaux (N, E, S, O) en gris discret autour de la rose. */
-.compass-cardinal {
-  fill: var(--muted);
-  font-weight: bold;
-}
-/* ---------- Boutons d'administration ---------- */
-
-.admin-controls {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.btn-admin {
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-admin.login {
-  background: var(--blue-bg);
-  color: var(--link);
-  border: 1px solid var(--border);
-}
-
-.btn-admin.login:hover {
-  background: var(--link);
-  color: white;
-}
-
-.btn-admin.sync {
-  background: var(--green-bg);
-  color: var(--green);
-  border: 1px solid var(--green);
-}
-
-.btn-admin.sync:hover {
-  background: var(--green);
-  color: white;
-}
-
-.btn-admin.logout {
-  background: var(--panel);
-  color: var(--muted);
-  border: 1px solid var(--border);
-}
-
-.btn-admin.logout:hover {
-  background: var(--red-bg);
-  color: var(--red);
-  border-color: var(--red);
-}
+/* :host désigne l'élément <app-root> que Angular ajoute dans index.html. */
+:host {
+  display: block;
+}
+
+/* La largeur maximale garde les lignes lisibles sur un écran d'ordinateur. */
+main {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 2px;
+  font-size: 21px;
+}
+
+h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+h3 {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Le méta-texte et le statut sont moins proéminents que les données de vol. */
+.meta,
+.status {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Le champ « Ville » se démarque des contrôles numériques de 82 px. */
+.city-search {
+  position: relative;
+}
+
+.city-search input {
+  width: 172px;
+  text-align: left;
+}
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 260px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+}
+
+.suggestions li + li {
+  margin-top: 2px;
+}
+
+.suggestions button {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-weight: 500;
+}
+
+.suggestions button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Message d'erreur de champ, affiché près du contrôle quand il est invalide. */
+.field-error {
+  color: var(--red);
+  font-size: 13px;
+}
+
+/* Les contrôles de 44 px sont assez grands pour une utilisation tactile. */
+input,
+select,
+button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+input {
+  width: 82px;
+  text-align: center;
+}
+
+button {
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+button:active {
+  opacity: 0.75;
+}
+
+.status {
+  min-height: 19px;
+}
+
+/* Chaque section du rapport est présentée dans une carte. */
+.card {
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--panel);
+  transition: opacity 0.25s ease;
+}
+
+/* Pendant le rafraîchissement, les cartes s'estompent pour signaler la mise à jour. */
+.is-loading .card {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.site {
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.site:first-of-type {
+  padding-top: 1px;
+  border-top: 0;
+}
+
+.site-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.distance {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 700;
+}
+
+/* Le nom du site devient un lien vers sa page SpotAiR, en bleu comme un lien classique. */
+a.name {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Les classes de badge donnent la même couleur au statut direct et aux jours. */
+.badge {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ok {
+  color: var(--green);
+  background: var(--green-bg);
+}
+
+.difficult {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+
+.no {
+  color: var(--red);
+  background: var(--red-bg);
+}
+
+.orientation {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--blue-bg);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.details {
+  margin-top: 5px;
+  font-size: 13.5px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.day {
+  margin-top: 9px;
+}
+
+.day-title {
+  margin: 5px 0 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.window {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 13.5px;
+}
+
+.period {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.warning {
+  color: var(--amber);
+  font-size: 12.5px;
+}
+
+.wind {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.error {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--red);
+  border-radius: 12px;
+  background: var(--red-bg);
+  color: var(--red);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Pied de page : copyright et contact, aligné sur la largeur du contenu principal. */
+.copyright {
+  max-width: 900px;
+  margin: 16px auto 24px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.copyright p {
+  margin: 3px 0;
+}
+
+.copyright a {
+  color: var(--link);
+}
+
+/* Lien discret du pied de page pour changer la réponse aux cookies. */
+.cookie-reset {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.orientation-row {
+  padding: 5px 0;
+  border-top: 1px dashed var(--border);
+}
+
+/* Barre de progression indéterminée pendant le chargement des prévisions. */
+.loading-bar {
+  position: relative;
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+/* Le segment glisse en boucle ; l'animation reste discrète, sans rebond. */
+.loading-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  border-radius: inherit;
+  background: var(--muted);
+  animation: loading-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes loading-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(390%);
+  }
+}
+
+/* Les utilisateurs sensibles au mouvement reçoivent une barre statique. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+
+  .card {
+    transition: none;
+  }
+}
+
+/* Popup de consentement : barre fixe au bas de la page, au-dessus du contenu. */
+.cookie-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 40;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--panel);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+}
+
+.cookie-banner h2 {
+  margin-bottom: 6px;
+}
+
+.cookie-banner p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cookie-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- Graphe horaire des observations et prévisions ---------- */
+
+/* Petit bouton « Graphe » aligné avec les badges dans chaque titre de site. */
+.chart-link {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--blue-bg);
+  color: var(--link);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chart-link:hover {
+  border-color: var(--link);
+}
+
+/* Le panneau se comporte comme une carte : la classe .card fournit déjà le cadre. */
+.chart-panel .chart-scale {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Défilement horizontal quand l'horizon couvre plusieurs jours. */
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  padding-top: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Chaque colonne tient une heure : étiquette du jour éventuelle, tracé, heure. */
+.chart-col {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+}
+
+/* Le relevé d'observation est signalé en bleu pour le distinguer des prévisions. */
+.chart-col.is-obs .chart-hour {
+  color: var(--link);
+  font-weight: 600;
+}
+
+/* Surbrillance croisée quand l'heure correspondante est survolée sur la rose des vents. */
+.chart-col.is-highlight {
+  background: var(--blue-bg);
+  border-radius: 6px;
+}
+
+.chart-day {
+  height: 14px;
+  max-width: 72px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Zone de dessin : hauteur fixe pour que les hauteurs en % des barres soient lisibles. */
+.chart-plot {
+  position: relative;
+  width: 26px;
+  height: 140px;
+}
+
+/* La barre s'ancre en bas et sa hauteur vient du style inline calculé par le composant. */
+.chart-bar {
+  position: absolute;
+  bottom: 0;
+  left: 7px;
+  width: 12px;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+}
+
+/* Vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
+
+/* Bleu = vent faible (< seuil 15 km/h), vert = volable, orange = limite ou difficile, rouge = hors domaine de vol. */
+.chart-bar.weak {
+  background: var(--link);
+}
+.chart-bar.ok {
+  background: var(--green);
+}
+
+.chart-bar.difficult {
+  background: var(--orange);
+}
+
+.chart-bar.no {
+  background: var(--red);
+}
+
+/* Trait horizontal des rafales : sa position (bottom %) est calculée par le composant. */
+.chart-gust {
+  position: absolute;
+  left: 2px;
+  width: 22px;
+  height: 0;
+  border-top: 2px dashed var(--muted);
+}
+
+/* Ligne de repère à 15 km/h : trait bleu bien visible, tracé au-dessus des barres. */
+.chart-ref-line {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 0;
+  border-top: 2px solid var(--link);
+  opacity: 0.65;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.chart-hour {
+  padding-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Légende : pastille de couleur suivie du texte. */
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chart-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+  vertical-align: baseline;
+}
+
+.chart-legend .swatch.weak {
+  background: var(--link);
+}
+
+.chart-legend .swatch.ok {
+  background: var(--green);
+}
+
+.chart-legend .swatch.difficult {
+  background: var(--orange);
+}
+
+.chart-legend .swatch.no {
+  background: var(--red);
+}
+
+/* Rose des vents « bagues horaires » : une bague par heure, du centre vers l'extérieur. */
+.compass {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.compass-svg {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+}
+
+/* Disque de fond rouge : tout le disque = domaines hors orientation favorable. */
+.compass-bg {
+  fill: var(--red-bg);
+}
+
+/* Parts de disque translucides : vert secteur idéal, orange marge tolérée ±10°. */
+.compass-wedge.ok {
+  fill: var(--green);
+  opacity: 0.3;
+}
+
+.compass-wedge.limit {
+  fill: var(--orange);
+  opacity: 0.35;
+}
+
+/* Bagues horaires : gris adapté au thème (moyen en clair, foncé en sombre). */
+.compass-ring {
+  stroke: var(--ring);
+  stroke-width: 1;
+}
+
+/* Fil horaire : relie les heures successives, coupé là où le vent manque. */
+.compass-track {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+/* Marqueurs horaires, colorés selon l'orientation face aux secteurs du site. */
+.compass-dot {
+  stroke: var(--panel);
+  stroke-width: 1;
+  cursor: pointer;
+}
+
+.compass-dot.ok {
+  fill: var(--green);
+}
+
+/* Orange pour les conditions difficiles (force limite ou orientation limite). */
+.compass-dot.difficult {
+  fill: var(--orange);
+}
+
+.compass-dot.no {
+  fill: var(--red);
+}
+
+/* Bleu pour les vents faibles dans la rose des vents. */
+.compass-dot.weak {
+  fill: var(--link);
+}
+
+/* Le relevé en direct est cerclé d'un trait plus épais pour se distinguer. */
+.compass-obs {
+  stroke-width: 2;
+}
+
+/* Axe vertical de l'échelle horaire, à droite du disque. */
+.compass-time-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+/* Traits de graduation alignés sur chaque bague ; midi et minuit se détachent. */
+.compass-time-tick {
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.compass-time-tick.is-major {
+  stroke: var(--text);
+  stroke-width: 1.8;
+}
+
+/* Libellés de l'échelle horaire, avec halo pour rester lisibles au-dessus des bagues. */
+.compass-time-label {
+  fill: var(--muted);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+}
+
+.compass-time-label.is-major {
+  fill: var(--text);
+  font-weight: 700;
+}
+
+/* Points cardinaux (N, E, S, O) en gris discret autour de la rose. */
+.compass-cardinal {
+  fill: var(--muted);
+  font-weight: bold;
+}
+/* ---------- Boutons d'administration ---------- */
+
+
 
