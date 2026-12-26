@@ -144,7 +144,7 @@ export class VolService {
 
   private readonly orientationMargin = 10;
 
-  private readonly beaconMaximumDistanceKm = 8;
+  /** Un relevé plus ancien que cette durée n'est plus considéré « en ce moment ». */
 
   private readonly beaconFreshnessSeconds = 3600;
 
@@ -380,9 +380,12 @@ export class VolService {
 
     for (const { spot, forecast } of forecasts) {
 
-      const beacon = this.findFreshBeacon(spot, beacons, nowTimestamp);
+      // « En ce moment » : la balise SpotAiR active la plus proche du site dont le
+      // relevé est récent ; les données interpolées d'Open-Meteo ne servent jamais.
 
-      const current = this.getCurrentConditions(spot, forecast, beacon);
+      const beacon = this.findNearestBeacon(spot, beacons, nowTimestamp);
+
+      const current = this.getCurrentConditions(spot, beacon);
 
       const evaluation = this.evaluateMoment(current.speed, current.direction, {
 
@@ -2780,9 +2783,9 @@ export class VolService {
 
 
 
-  /** Sélectionne une balise active et récente située à moins de 8 km du site. */
+  /** Sélectionne la balise active la plus proche du site dont le relevé est récent. */
 
-  private findFreshBeacon(spot: Spot, beacons: Beacon[], nowTimestamp: number): Beacon | null {
+  private findNearestBeacon(spot: Spot, beacons: Beacon[], nowTimestamp: number): Beacon | null {
 
     let nearest: Beacon | null = null;
 
@@ -2800,13 +2803,10 @@ export class VolService {
 
       const distance = this.distanceKm(beacon.lat, beacon.lon, spot.lat, spot.lon);
 
-      if (distance > this.beaconMaximumDistanceKm) {
-
-        continue;
-
-      }
-
       const reading = beacon.reading;
+
+      // Sans limite de distance : la plus proche prime toujours ; seule la fraîcheur
+      // du relevé (moins d'une heure) garantit un état « en ce moment ».
 
       if (
 
@@ -2838,29 +2838,25 @@ export class VolService {
 
 
 
-  /** Choisit le vent de balise valide ou, sinon, le vent Open-Meteo actuel. */
+  /**
+   * Vent « en ce moment » : uniquement le relevé réel de la balise SpotAiR la plus
+   * proche, jamais les valeurs interpolées d'Open-Meteo. Sans balise exploitable,
+   * tout reste à null et l'évaluation répondra « pas de données ».
+   */
 
-  private getCurrentConditions(
-
-    spot: Spot,
-
-    forecast: SpotForecast,
-
-    beacon: Beacon | null,
-
-  ): CurrentConditions {
+  private getCurrentConditions(spot: Spot, beacon: Beacon | null): CurrentConditions {
 
     if (beacon === null) {
 
       return {
 
-        speed: forecast.currentSpeed,
+        speed: null,
 
-        direction: forecast.currentDirection,
+        direction: null,
 
-        gust: forecast.currentGust,
+        gust: null,
 
-        source: 'Open-Meteo',
+        source: 'aucune balise',
 
       };
 
@@ -2874,7 +2870,9 @@ export class VolService {
 
       direction: beacon.reading.direction,
 
-      gust: beacon.reading.maximumSpeed ?? forecast.currentGust,
+      gust: beacon.reading.maximumSpeed,
+
+      // Le nom de la balise et sa distance au site sont affichés dans les résultats.
 
       source:
 

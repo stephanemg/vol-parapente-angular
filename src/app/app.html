@@ -269,7 +269,7 @@
         </section>
       }
 
-      <!-- Première carte : relevés en direct d'une balise ou d'Open-Meteo. -->
+      <!-- Première carte : relevés en direct de la balise SpotAiR active la plus proche du site. -->
       <section class="card">
         <h2>
           EN CE MOMENT —
@@ -513,12 +513,14 @@
       <section class="card">
         <h2>SOURCES ET RÈGLES</h2>
         <p class="footer">
-          Sources : spots et balises SpotAiR (spotair.mobi), prévisions Open-Meteo. Règle indicative
-          : vent 10-35 km/h (« vent faible » de 10 à 15, « conditions difficiles » de 25 à 35), non
-          volable au-dessus de 35 ; rafales <= 40 km/h, écart <= 10 km/h et direction favorable ;
-          marge tolérée de 10° de part et d'autre des secteurs avec avertissement, non volable
-          au-delà. Recherche centrée sur la ville indiquée (Nantes par défaut). Rafales inconnues :
-          non évalué. Sites treuil exclus.
+          Sources : spots et balises SpotAiR (spotair.mobi) ; l'état « en ce moment » vient
+          uniquement du relevé réel de la balise SpotAiR active la plus proche du site (nom et
+          distance affichés), jamais de données interpolées — Open-Meteo ne sert qu'aux prévisions.
+          Règle indicative : vent 10-35 km/h (« vent faible » de 10 à 15, « conditions difficiles »
+          de 25 à 35), non volable au-dessus de 35 ; rafales <= 40 km/h, écart <= 10 km/h et
+          direction favorable ; marge tolérée de 10° de part et d'autre des secteurs avec
+          avertissement, non volable au-delà. Recherche centrée sur la ville indiquée (Nantes par
+          défaut). Rafales inconnues : non évalué. Sites treuil exclus.
         </p>
       </section>
     }
