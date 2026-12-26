@@ -146,6 +146,28 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
+  it('Beaulieu-sur-Layon : OSO/SSO resserré (212.5° à 237.5°)', () => {
+    expectSector(
+      'Beaulieu-sur-Layon',
+      makeSpot('Beaulieu-sur-Layon', { override: { label: 'OSO/SSO', angles: [212.5, 237.5] } }),
+      212.5,
+      237.5,
+    );
+  });
+
+  it('nom combiné SpotAiR « Le-piquet - Beaulieu-sur-layon » : le mot-clé le plus précis gagne', () => {
+    // Le site SpotAiR porte deux noms à la fois ; sans priorité au mot-clé le plus long,
+    // l'entrée « piquet » (S/SSO) écraserait « beaulieu sur layon » (OSO/SSO).
+    const internals = service as unknown as {
+      orientationOverrideFor(names: string[]): { label: string } | null;
+    };
+    expect(internals.orientationOverrideFor(['Le-piquet - Beaulieu-sur-layon'])?.label).toBe(
+      'OSO/SSO',
+    );
+    // Un site nommé simplement « Piquet » conserve toujours son override propre.
+    expect(internals.orientationOverrideFor(['Piquet'])?.label).toBe('S/SSO');
+  });
+
   it('masque SpotAiR : N seul (secteur idéal centré sur 0°)', () => {
     expectSector('masque N', makeSpot('N', { orientations: 1 }), 0, 0);
   });

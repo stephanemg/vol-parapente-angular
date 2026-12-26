@@ -104,6 +104,9 @@ export class VolService {
     landelle: { label: 'N/NE', angles: [0, 45] },
     jeufosse: { label: 'NNE/ENE', angles: [25, 65] },
     duclair: { label: 'OSO/SO', angles: [215, 255] },
+    // Site SpotAiR « Le-piquet - Beaulieu-sur-layon » : orientation resserrée de 10°
+    // de chaque côté du secteur SSO/OSO d'origine (202,5°–247,5°).
+    'beaulieu sur layon': { label: 'OSO/SSO', angles: [212.5, 237.5] },
   };
 
   /**
@@ -1068,15 +1071,21 @@ export class VolService {
 
   /** Applique l'orientation personnalisée correspondant au nom du site. */
   private orientationOverrideFor(names: string[]): OrientationOverride | null {
+    // Un nom peut contenir plusieurs mots-clés (« Le-piquet - Beaulieu-sur-layon ») :
+    // on retient le mot-clé le plus long, donc le plus précis, quel que soit l'ordre.
+    let best: { keyword: string; override: OrientationOverride } | null = null;
     for (const name of names) {
       const normalized = this.normalizeName(name);
       for (const [keyword, override] of Object.entries(this.orientationOverrides)) {
-        if (normalized.includes(keyword)) {
-          return override;
+        if (!normalized.includes(keyword)) {
+          continue;
+        }
+        if (best === null || keyword.length > best.keyword.length) {
+          best = { keyword, override };
         }
       }
     }
-    return null;
+    return best?.override ?? null;
   }
 
   /** Construit la liste des balises météo dans la zone demandée. */
