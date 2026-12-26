@@ -3276,7 +3276,15 @@ export class App implements OnInit, OnDestroy {
 
 
 
+
+
+  /** Synchronise les sites depuis SpotAiR. */
+  async syncSpotAir(): Promise<void> {
+    await this.volService.syncSitesFromSpotAir();
+    await this.refresh();
+  }
 }
+
 
 
 
