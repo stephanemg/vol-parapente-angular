@@ -1,7 +1,5 @@
 import { Injectable } from '@angular/core';
 
-import { HttpClient } from '@angular/common/http';
-
 import { SpotsCacheService } from './spots-cache.service';
 
 import {
@@ -105,8 +103,6 @@ export class VolService {
   constructor(
 
     private readonly spotAirCache: SpotsCacheService,
-
-    private readonly http: HttpClient,
 
   ) {}
 
@@ -488,6 +484,8 @@ export class VolService {
         gust: current.gust,
 
         source: current.source,
+
+        beaconDistanceKm: current.beaconDistanceKm,
 
         goodHours,
 
@@ -2858,11 +2856,17 @@ export class VolService {
 
         source: 'aucune balise',
 
+        // Sans balise retenue, aucune distance à colorer dans l'affichage.
+
+        beaconDistanceKm: null,
+
       };
 
     }
 
 
+
+    const distance = this.distanceKm(beacon.lat, beacon.lon, spot.lat, spot.lon);
 
     return {
 
@@ -2878,7 +2882,11 @@ export class VolService {
 
         `balise ${beacon.name} (` +
 
-        `${this.formatNumber(this.distanceKm(beacon.lat, beacon.lon, spot.lat, spot.lon), 1)} km)`,
+        `${this.formatNumber(distance, 1)} km)`,
+
+      // La couleur du relevé « en ce moment » dépend de cette distance (orange > 10 km, rouge > 20 km).
+
+      beaconDistanceKm: distance,
 
     };
 
@@ -3231,6 +3239,10 @@ interface CurrentConditions {
   gust: number | null;
 
   source: string;
+
+  /** Distance balise ↔ site en kilomètres ; null quand aucune balise n'est retenue. */
+
+  beaconDistanceKm: number | null;
 
 }
 

@@ -73,6 +73,13 @@ describe('App', () => {
     },
     // Site de test « Puy de Dôme » : deux orientations N (0°) et NE (45°).
     orientationSectorsForDisplay: () => [[0, 45] as const],
+
+    // Statut de force du vent pour les barres du graphe, mêmes seuils que le service.
+    windForceStatus: (speed: number | null): 'weak' | 'ok' | 'difficult' | 'no' => {
+      if (speed === null || speed > 35) return 'no';
+      if (speed < 15) return 'weak';
+      return speed >= 25 ? 'difficult' : 'ok';
+    },
   };
 
   beforeEach(async () => {
@@ -154,6 +161,7 @@ describe('App', () => {
       direction: 0,
       gust: 12,
       source: 'Open-Meteo',
+      beaconDistanceKm: null,
       goodHours: 0,
       days: [
         {
@@ -223,6 +231,7 @@ describe('App', () => {
       direction: 0,
       gust: 25,
       source: 'Open-Meteo',
+      beaconDistanceKm: null,
       goodHours: 0,
       days: [
         { date: { y: 2026, m: 12, d: 4 }, label: 'Demain', hours: [], windows: [] },
@@ -269,6 +278,73 @@ describe('App', () => {
     }
   });
 
+  it('colore le relevé « en ce moment » selon la distance de la balise au site', async () => {
+    const makeSitedResult = (name: string, beaconDistanceKm: number | null): SiteResult => ({
+      spot: {
+        nom: name,
+        lat: 47.218,
+        lon: -1.554,
+        km: 10,
+        url: null,
+        orientations: 1,
+        niveau: '',
+        override: null,
+      },
+      forecast: {
+        nowTime: null,
+        currentSpeed: 10,
+        currentDirection: 0,
+        currentGust: 12,
+        hours: [],
+        sunDays: [],
+      },
+      flyable: true,
+      reason: 'conditions OK',
+      speed: 10,
+      direction: 0,
+      gust: 12,
+      source: `balise ${name}`,
+      beaconDistanceKm,
+      goodHours: 0,
+      days: [],
+    });
+    fakeVolService.loadReport.mockResolvedValue({
+      ...fakeReport,
+      isEmpty: false,
+      results: [
+        makeSitedResult('Sans balise', null),
+        makeSitedResult('Près', 8),
+        makeSitedResult('Limite', 15),
+        makeSitedResult('Exactement 20', 20),
+        makeSitedResult('Loin', 25),
+      ],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    // La chaîne async de refresh() se termine sur des microtâches : un tick macrotâche +
+    // une détection forcée figent le DOM final.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    const sourceSpans = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('main > section.card')[0].querySelectorAll('.source'),
+    );
+    expect(sourceSpans.length).toBe(5);
+    // Sans balise ou à ≤ 10 km : le relevé reste neutre.
+    expect(sourceSpans[0]?.classList.contains('limit')).toBe(false);
+    expect(sourceSpans[0]?.classList.contains('far')).toBe(false);
+    expect(sourceSpans[1]?.classList.contains('limit')).toBe(false);
+    expect(sourceSpans[1]?.classList.contains('far')).toBe(false);
+    // Au-delà de 10 km jusqu'à 20 km inclus : orange.
+    expect(sourceSpans[2]?.classList.contains('limit')).toBe(true);
+    expect(sourceSpans[2]?.classList.contains('far')).toBe(false);
+    expect(sourceSpans[3]?.classList.contains('limit')).toBe(true);
+    expect(sourceSpans[3]?.classList.contains('far')).toBe(false);
+    // Au-delà de 20 km : rouge.
+    expect(sourceSpans[4]?.classList.contains('far')).toBe(true);
+  });
+
   /** Construit un SiteResult complet pour tester le panneau du graphe. */
   function makeChartSite(): SiteResult {
     const spot = {
@@ -290,6 +366,7 @@ describe('App', () => {
       direction: 20,
       gust: 20,
       source: 'test',
+      beaconDistanceKm: null,
       goodHours: 3,
       days: [
         {
@@ -861,6 +938,7 @@ describe('App — lien vers la page SpotAiR du site', () => {
           direction: 0,
           gust: 20,
           source: 'Open-Meteo',
+          beaconDistanceKm: null,
           goodHours: 0,
           days: [
             {

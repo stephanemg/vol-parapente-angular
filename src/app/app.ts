@@ -2944,6 +2944,40 @@ export class App implements OnInit, OnDestroy {
 
 
 
+  /** Couleur du relevé « en ce moment » selon la distance de la balise au site :
+
+    orange au-delà de 10 km, rouge au-delà de 20 km. */
+
+
+
+  currentSourceClass(result: SiteResult): string {
+
+    const distance = result.beaconDistanceKm;
+
+    if (distance === null) {
+
+      return '';
+
+    }
+
+    if (distance > 20) {
+
+      return 'far';
+
+    }
+
+    if (distance > 10) {
+
+      return 'limit';
+
+    }
+
+    return '';
+
+  }
+
+
+
 
 
 

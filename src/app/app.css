@@ -224,6 +224,17 @@ a.name {
   margin-top: 5px;
   font-size: 13.5px;
 }
+/* Distance de la balise du relevé « en ce moment » : orange au-delà
+   de 10 km, rouge au-delà de 20 km (vol.service.ts, beaconDistanceKm). */
+
+.source.limit {
+  color: var(--orange);
+}
+
+.source.far {
+  color: var(--red);
+  font-weight: 600;
+}
 
 .muted {
   color: var(--muted);

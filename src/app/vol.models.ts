@@ -115,6 +115,9 @@ export interface SiteResult {
   direction: number | null;
   gust: number | null;
   source: string;
+
+  /** Distance balise ↔ site en kilomètres ; null quand aucune balise n'est retenue. */
+  beaconDistanceKm: number | null;
   /** Nombre d'heures volables durant l'horizon sélectionné. */
   goodHours: number;
   days: DayForecast[];

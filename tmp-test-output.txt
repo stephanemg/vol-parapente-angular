@@ -1,0 +1,289 @@
+
+> vol-parapente-angular@0.0.0 test
+> ng test
+
+[33mÔØ»[39m Building...
+[32mÔ£ö[39m Building...
+[1mInitial chunk files[22m            [2m | [22m[1mNames[22m                       [2m | [22m [1mRaw size[22m
+[32mspec-app-app.js[39m                [2m | [22m[2mspec-app-app[22m                [2m | [22m[36m172.87 kB[39m[2m | [22m
+[32mchunk-4RXELREK.js[39m              [2m | [22m[2m-[22m                           [2m | [22m [36m49.03 kB[39m[2m | [22m
+[32mspec-app-vol.service.js[39m        [2m | [22m[2mspec-app-vol.service[22m        [2m | [22m [36m23.27 kB[39m[2m | [22m
+[32mchunk-RSTWSNOR.js[39m              [2m | [22m[2m-[22m                           [2m | [22m  [36m4.75 kB[39m[2m | [22m
+[32mspec-app-vol.service.cache.js[39m  [2m | [22m[2mspec-app-vol.service.cache[22m  [2m | [22m  [36m4.38 kB[39m[2m | [22m
+[32mchunk-KVYBVLTB.js[39m              [2m | [22m[2m-[22m                           [2m | [22m  [36m3.72 kB[39m[2m | [22m
+[32mspec-app-cookie.service.js[39m     [2m | [22m[2mspec-app-cookie.service[22m     [2m | [22m  [36m2.72 kB[39m[2m | [22m
+[32mchunk-6QHWLIQP.js[39m              [2m | [22m[2m-[22m                           [2m | [22m  [36m1.81 kB[39m[2m | [22m
+[32mspec-app-spots-cache.service.js[39m[2m | [22m[2mspec-app-spots-cache.service[22m[2m | [22m  [36m1.77 kB[39m[2m | [22m
+[32mstyles.css[39m                     [2m | [22m[2mstyles[22m                      [2m | [22m  [36m1.24 kB[39m[2m | [22m
+[32minit-testbed.js[39m                [2m | [22m[2minit-testbed[22m                [2m | [22m  [36m1.21 kB[39m[2m | [22m
+[32mvitest-mock-patch.js[39m           [2m | [22m[2mvitest-mock-patch[22m           [2m | [22m[36m974 bytes[39m[2m | [22m
+[32msetup-test-setup.js[39m            [2m | [22m[2msetup-test-setup[22m            [2m | [22m[36m185 bytes[39m[2m | [22m
+
+[1m [22m                              [2m | [22m[1mInitial total[22m               [2m | [22m[1m267.93 kB[22m
+
+Application bundle generation complete. [1.204 seconds] - 2026-12-26T17:28:01.711Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/dev/angular/vol-parapente-angular[39m
+
+ [32mÔ£ô[39m [30m[45m vol-parapente-angular [49m[39m src/app/spots-cache.service.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32mÔ£ô[39m [30m[45m vol-parapente-angular [49m[39m src/app/cookie.service.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [31mÔØ»[39m [30m[45m vol-parapente-angular [49m[39m src/app/vol.service.spec.ts [2m([22m[2m38 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[32m 26[2mms[22m[39m
+     [32mÔ£ô[39m Chaudefonds : N/NE (0┬░ ├á 45┬░)[32m 2[2mms[22m[39m
+     [32mÔ£ô[39m Malti├¿re : SSE/S (157.5┬░ ├á 180┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Boutini├¿re : SO/O (225┬░ ├á 270┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Dolmen : SO/SSE (157.5┬░ ├á 225┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Gohaud : O/ONO (270┬░ ├á 292.5┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Saint-Michel-Chef : O/ONO (270┬░ ├á 292.5┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Piquet : S/SSO (180┬░ ├á 202.5┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Penestin : SO/O (225┬░ ├á 270┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Puy de Niermont : O/OSO (247.5┬░ ├á 270┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m Beaulieu-sur-Layon : OSO/SSO resserr├® (212.5┬░ ├á 237.5┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m nom combin├® SpotAiR ┬½ Le-piquet - Beaulieu-sur-layon ┬╗ : le mot-cl├® le plus pr├®cis gagne[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : N seul (secteur id├®al centr├® sur 0┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : N+NE (de 0┬░ ├á 45┬░, m├¬me r├¿gle que lÔÇÖoverride ┬½ N/NE ┬╗)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : NO+N (de 315┬░ ├á 360┬░, traversant le z├®ro)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : E seul (secteur id├®al centr├® sur 90┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : S+SO (de 180┬░ ├á 225┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : E+S (deux secteurs distincts, centr├®s sur 90┬░ et 180┬░)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque SpotAiR : toutes les directions (volable quel que soit le vent)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m masque N/NE et override ┬½ N/NE ┬╗ de Chaudefonds donnent le m├¬me verdict sur tout lÔÇÖhorizon[32m 3[2mms[22m[39m
+     [32mÔ£ô[39m orientations inconnues : site non volable quelle que soit la direction[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m marque ┬½ orientation limite ┬╗ sur les heures dÔÇÖune fen├¬tre (Chaudefonds, vent de 55┬░)[32m 1[2mms[22m[39m
+     [32mÔ£ô[39m accepte les cr├®neaux d'une heure[32m 1[2mms[22m[39m
+     [32mÔ£ô[39m convertit le bloc ┬½ daily ┬╗ en jours de lever/coucher[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m renvoie une liste vide quand le bloc ┬½ daily ┬╗ est absent ou mal form├®[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m ignore les jours illisibles sans perdre les valides[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m tol├¿re un tableau de coucher plus court et une date avec heure[32m 0[2mms[22m[39m
+[31m     [31m├ù[31m construit l'URL publique du site depuis son id SpotAiR[39m[32m 7[2mms[22m[39m
+[31m     [31m├ù[31m laisse l'URL ├á null quand le site n'expose pas d'id[39m[32m 1[2mms[22m[39m
+     [32mÔ£ô[39m transforme la r├®ponse Nominatim en villes distingu├®es par pays[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m supprime le doublon dÔÇÖune m├¬me ville (n┼ôud et limite administrative)[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m supprime les doublons m├¬me quand deux entr├®es se pr├®sentent comme des villes[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m conserve deux homonymes situ├®s dans des d├®partements diff├®rents[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m conserve le nom seul quand aucune information administrative nÔÇÖest renvoy├®e[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m ne lance aucune recherche pour moins de trois caract├¿res[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m retourne une liste vide quand Nominatim ne renvoie pas un tableau[32m 0[2mms[22m[39m
+[31m     [31m├ù[31m centre le rayon sur la ville demand├®e et exclut les sites trop lointains[39m[32m 1[2mms[22m[39m
+[31m     [31m├ù[31m commence aujourd'hui et ├®carte les heures d├®j├á pass├®es[39m[32m 1[2mms[22m[39m
+[31m     [31m├ù[31m couvre jusqu'├á J+N inclus quand N journ├®es sont demand├®es[39m[32m 1[2mms[22m[39m
+ [31mÔØ»[39m [30m[45m vol-parapente-angular [49m[39m src/app/app.spec.ts [2m([22m[2m26 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[33m 976[2mms[22m[39m
+     [32mÔ£ô[39m should create the app[32m 70[2mms[22m[39m
+     [32mÔ£ô[39m affiche le titre fran├ºais et les r├®glages initiaux[32m 25[2mms[22m[39m
+     [32mÔ£ô[39m d├®marre le chargement du rapport ├á la cr├®ation du composant[32m 13[2mms[22m[39m
+     [32mÔ£ô[39m relance le rapport automatiquement quand on choisit une suggestion de ville[32m 65[2mms[22m[39m
+     [32mÔ£ô[39m affiche les pr├®visions de chaque site au lieu de r├®p├®ter celles du premier[32m 23[2mms[22m[39m
+     [32mÔ£ô[39m met en valeur les sites volables avec avertissement dans ┬½ En ce moment ┬╗[32m 30[2mms[22m[39m
+     [32mÔ£ô[39m colore le relev├® ┬½ en ce moment ┬╗ selon la distance de la balise au site[32m 14[2mms[22m[39m
+[31m     [31m├ù[31m ouvre le panneau du graphe quand on clique sur un lien ┬½ Graphe ┬╗[39m[32m 22[2mms[22m[39m
+[31m     [31m├ù[31m ferme le panneau du graphe via le bouton ┬½ Fermer ┬╗[39m[32m 9[2mms[22m[39m
+[31m     [31m├ù[31m affiche une observation unique dans le contexte ┬½ En ce moment ┬╗[39m[32m 9[2mms[22m[39m
+[31m     [31m├ù[31m affiche les heures de pr├®vision du jour quand on clique depuis PR├ëVISIONS ÔÇö AUJOURD'HUI[39m[32m 22[2mms[22m[39m
+[31m     [31m├ù[31m dessine une barre par heure, color├®e selon le statut volable[39m[32m 16[2mms[22m[39m
+[31m     [31m├ù[31m trace une ligne de rep├¿re ├á 15 km/h sur le graphe des forces[39m[32m 8[2mms[22m[39m
+[31m     [31m├ù[31m affiche la l├®gende conditionnelle selon le contexte du graphe[39m[32m 7[2mms[22m[39m
+[31m     [31m├ù[31m construit la rose des vents en bagues horaires proportionnelles aux points[39m[32m 15[2mms[22m[39m
+     [32mÔ£ô[39m demande le consentement une seule fois, sans stocker de ville[32m 16[2mms[22m[39m
+     [32mÔ£ô[39m pr├®charge la ville m├®moris├®e et ne repose pas la question[32m 8[2mms[22m[39m
+     [32mÔ£ô[39m refuse les cookies sans bloquer le rapport[32m 6[2mms[22m[39m
+     [32mÔ£ô[39m repose la question quand l'utilisateur change d'avis[32m 6[2mms[22m[39m
+     [33m[2mÔ£ô[22m[39m parcourt tout le cycle cookies et ville dans un navigateur simul├® [33m 546[2mms[22m[39m
+     [32mÔ£ô[39m garde le nom SpotAiR le plus long et le nom sp├®cial de Gohaud[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m respecte les seuils de vitesse et les rafales[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m forme une fen├¬tre avec au moins une heure volable[32m 0[2mms[22m[39m
+     [32mÔ£ô[39m affiche le nom du site comme lien vers sa page SpotAiR[32m 6[2mms[22m[39m
+     [32mÔ£ô[39m affiche un simple nom quand l'URL SpotAiR est inconnue[32m 23[2mms[22m[39m
+     [32mÔ£ô[39m affiche la barre de chargement pendant le rapport et la masque une fois termin├®[32m 15[2mms[22m[39m
+ [31mÔØ»[39m [30m[45m vol-parapente-angular [49m[39m src/app/vol.service.cache.spec.ts [2m([22m[2m4 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 13572[2mms[22m[39m
+[31m     [31m├ù[31m archive les r├®ponses SpotAiR lors dÔÇÖune r├®ception correcte[39m[32m 8[2mms[22m[39m
+[31m     [31m├ù[31m continue dÔÇÖafficher les sites connus quand SpotAiR est hors-ligne[39m[33m 9042[2mms[22m[39m
+     [33m[2mÔ£ô[22m[39m propage lÔÇÖerreur quand SpotAiR ├®choue et que le cache est vide [33m 4520[2mms[22m[39m
+[31m     [31m├ù[31m sert les sites du cache quand seule la liste des spots ├®choue[39m[32m 1[2mms[22m[39m
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ» Failed Tests 16 ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > ouvre le panneau du graphe quand on clique sur un lien ┬½ Graphe ┬╗
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > ferme le panneau du graphe via le bouton ┬½ Fermer ┬╗
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > affiche une observation unique dans le contexte ┬½ En ce moment ┬╗
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > trace une ligne de rep├¿re ├á 15 km/h sur le graphe des forces
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > affiche la l├®gende conditionnelle selon le contexte du graphe
+TypeError: this.volService.windForceStatus is not a function
+ ÔØ» Object.App.chartPoints.ngDevMode.debugName [as computation] src/app/app.ts:667:38
+ ÔØ» computation ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:147:24
+ ÔØ» producerRecomputeValue ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/graph.ts:318:7
+ ÔØ» producerUpdateValueVersion ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:72:4
+ ÔØ» Object.App.chartScale.ngDevMode.debugName [as computation] src/app/app.ts:879:30
+ ÔØ» computation ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:147:24
+ ÔØ» producerRecomputeValue ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/graph.ts:318:7
+ ÔØ» producerUpdateValueVersion ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:72:4
+ ÔØ» App_Conditional_34_Conditional_3_Conditional_0_Template src/app/app.html:127:39
+ ÔØ» templateFn ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/shared.ts:107:4
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[1/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > affiche les heures de pr├®vision du jour quand on clique depuis PR├ëVISIONS ÔÇö AUJOURD'HUI
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > dessine une barre par heure, color├®e selon le statut volable
+ FAIL   vol-parapente-angular  src/app/app.spec.ts > App > construit la rose des vents en bagues horaires proportionnelles aux points
+TypeError: this.volService.windForceStatus is not a function
+ ÔØ» Object.App.chartPoints.ngDevMode.debugName [as computation] src/app/app.ts:823:38
+ ÔØ» computation ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:147:24
+ ÔØ» producerRecomputeValue ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/graph.ts:318:7
+ ÔØ» producerUpdateValueVersion ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:72:4
+ ÔØ» Object.App.chartScale.ngDevMode.debugName [as computation] src/app/app.ts:879:30
+ ÔØ» computation ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:147:24
+ ÔØ» producerRecomputeValue ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/graph.ts:318:7
+ ÔØ» producerUpdateValueVersion ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/primitives/signals/src/computed.ts:72:4
+ ÔØ» App_Conditional_34_Conditional_3_Conditional_0_Template src/app/app.html:127:39
+ ÔØ» templateFn ../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/shared.ts:107:4
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[2/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.cache.spec.ts > VolService ÔÇö repli sur le cache local des donn├®es SpotAiR > archive les r├®ponses SpotAiR lors dÔÇÖune r├®ception correcte
+AssertionError: expected '[]' to contain 'Chaudefonds'
+
+Expected: "Chaudefonds"
+Received: "[]"
+
+ ÔØ» src/app/vol.service.cache.spec.ts:84:48
+     82|     const nantes = '47.218|-1.554';
+     83|     const spots = await cache.read<unknown[]>(`spotair/spots/${nantes}ÔÇª
+     84|     expect(JSON.stringify(spots?.value ?? [])).toContain('Chaudefonds'ÔÇª
+       |                                                ^
+     85|     // getBeacons re├ºoit radiusKm + 10 : le rayon est donc bien ┬½ r160ÔÇª
+     86|     expect(await cache.read<unknown>(`spotair/beacons/${nantes}|r160`)ÔÇª
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[3/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.cache.spec.ts > VolService ÔÇö repli sur le cache local des donn├®es SpotAiR > continue dÔÇÖafficher les sites connus quand SpotAiR est hors-ligne
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ÔØ» src/app/vol.service.cache.spec.ts:103:28
+    101|     const report = await service.loadReport(150, 3);
+    102|
+    103|     expect(report.isEmpty).toBe(false);
+       |                            ^
+    104|     expect(report.spots.map((spot) => spot.nom)).toContain('ChaudefondÔÇª
+    105|     // Les pr├®visions restent en direct : le site est ├®valu├® et volablÔÇª
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[4/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.cache.spec.ts > VolService ÔÇö repli sur le cache local des donn├®es SpotAiR > sert les sites du cache quand seule la liste des spots ├®choue
+AssertionError: expected [] to include 'Chaudefonds'
+ ÔØ» src/app/vol.service.cache.spec.ts:134:50
+    132|     const report = await service.loadReport(150, 3);
+    133|
+    134|     expect(report.spots.map((spot) => spot.nom)).toContain('ChaudefondÔÇª
+       |                                                  ^
+    135|     expect(report.errors.some((error) => error.includes('repli sur le ÔÇª
+    136|   }, 60_000);
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[5/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.spec.ts > VolService ÔÇö page publique SpotAiR des sites > construit l'URL publique du site depuis son id SpotAiR
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Impossible de charger les sites locaux : response.json is not a function. V├®rifiez que public/data/sites-parapente.json existe.",
++ ]
+
+ ÔØ» src/app/vol.service.spec.ts:400:27
+
+    398|     const report = await service.loadReport(150, 3);
+    399|
+    400|     expect(report.errors).toEqual([]);
+       |                           ^
+    401|     // Le nom est conserv├® pour que l'interface puisse le lier ├á la paÔÇª
+    402|     expect(report.spots.map((spot) => spot.nom)).toContain('ChaudefondÔÇª
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[6/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.spec.ts > VolService ÔÇö page publique SpotAiR des sites > laisse l'URL ├á null quand le site n'expose pas d'id
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Impossible de charger les sites locaux : response.json is not a function. V├®rifiez que public/data/sites-parapente.json existe.",
++ ]
+
+ ÔØ» src/app/vol.service.spec.ts:413:27
+    411|     const report = await service.loadReport(150, 3);
+    412|
+    413|     expect(report.errors).toEqual([]);
+       |                           ^
+    414|     expect(report.spots.length).toBeGreaterThan(0);
+    415|     for (const spot of report.spots) {
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[7/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.spec.ts > VolService ÔÇö ville de r├®f├®rence > centre le rayon sur la ville demand├®e et exclut les sites trop lointains
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Impossible de charger les sites locaux : response.json is not a function. V├®rifiez que public/data/sites-parapente.json existe.",
++ ]
+
+ ÔØ» src/app/vol.service.spec.ts:648:35
+    646|     // Toulouse comme r├®f├®rence : la m├¬me r├®ponse SpotAiR donne un sitÔÇª
+    647|     const toulouseReport = await service.loadReport(150, 3, toulouse);
+    648|     expect(toulouseReport.errors).toEqual([]);
+       |                                   ^
+    649|     expect(toulouseReport.spots.map((candidate) => candidate.nom)).toCÔÇª
+    650|     expect(toulouseReport.spots[0].km).toBeLessThan(20);
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[8/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.spec.ts > VolService ÔÇö pr├®visions de J ├á J+N > commence aujourd'hui et ├®carte les heures d├®j├á pass├®es
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Impossible de charger les sites locaux : response.json is not a function. V├®rifiez que public/data/sites-parapente.json existe.",
++ ]
+
+ ÔØ» src/app/vol.service.spec.ts:712:27
+    710|
+    711|     const report = await new VolService(new SpotsCacheService()).loadRÔÇª
+    712|     expect(report.errors).toEqual([]);
+       |                           ^
+    713|     const result = report.results[0];
+    714|
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[9/16]ÔÄ»
+
+ FAIL   vol-parapente-angular  src/app/vol.service.spec.ts > VolService ÔÇö pr├®visions de J ├á J+N > couvre jusqu'├á J+N inclus quand N journ├®es sont demand├®es
+TypeError: Cannot read properties of undefined (reading 'days')
+ ÔØ» src/app/vol.service.spec.ts:738:19
+    736|     const result = report.results[0];
+    737|
+    738|     expect(result.days.map((day) => day.date.d)).toEqual([3, 4, 5, 6]);
+       |                   ^
+    739|     // J et J+1 ├á J+3 : 2 heures volables par journ├®e, soit 8 au total.
+    740|     expect(result.goodHours).toBe(8);
+
+ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»ÔÄ»[10/16]ÔÄ»
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m16 failed[39m[22m[2m | [22m[1m[32m63 passed[39m[22m[90m (79)[39m
+[2m   Start at [22m 18:28:01
+[2m   Duration [22m 14.35s[2m (transform 398ms, setup 952ms, import 439ms, tests 14.59s, environment 1.94s)[22m
+

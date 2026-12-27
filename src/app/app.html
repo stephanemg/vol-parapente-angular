@@ -303,7 +303,9 @@
                 <!-- Comme sur les prévisions, l'indication précède la mesure. -->
                 <span class="warning">{{ result.reason }}</span> —
               }
-              {{ formatWind(result.speed, result.direction, result.gust) }} ({{ result.source }})
+              {{ formatWind(result.speed, result.direction, result.gust) }}
+              <!-- La source est colorée selon la distance de la balise : orange au-delà de 10 km, rouge au-delà de 20 km. -->
+              <span class="source {{ currentSourceClass(result) }}">({{ result.source }})</span>
             </div>
           </article>
         }

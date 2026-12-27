@@ -324,7 +324,7 @@ describe('VolService — lever et coucher du soleil', () => {
   });
 });
 
-describe('VolService — page publique SpotAiR des sites', () => {
+describe('VolService — fichier local des sites parapente', () => {
   const service = new VolService(new SpotsCacheService());
   const spotairUrl = 'https://www.spotair.mobi/spot/42834';
 
@@ -333,24 +333,6 @@ describe('VolService — page publique SpotAiR des sites', () => {
 
   /** Enveloppe vide SpotAiR pour les listes qui ne contiennent rien (balises). */
   const emptySpotAirEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
-
-  /** Réponse simulée de spots-get.php ; l'id du site est omis si la valeur vaut null. */
-  function spotsResponse(spotId: number | null): string {
-    const spot: Record<string, unknown> = {
-      latitude: 47.5614,
-      longitude: -0.9087,
-      // Le bit 1 (parapente) est posé ; le bit 8 (treuil) reste vide.
-      type: 1,
-      orientations: 1,
-      noms: { fr: 'Chaudefonds' },
-      niveau: 'débutant',
-    };
-    if (spotId !== null) {
-      spot['id'] = spotId;
-    }
-    // L'API SpotAiR enveloppe la liste dans { code, msg, data }.
-    return JSON.stringify({ code: '200', msg: '', data: [spot] });
-  }
 
   /** Vent constant et volable : 15 km/h de nord, rafales 20. */
   const openMeteoResponse = JSON.stringify({
@@ -368,20 +350,21 @@ describe('VolService — page publique SpotAiR des sites', () => {
     },
   });
 
-  /** Coupe le réseau et répond aux trois API attendues par loadReport. */
-  function stubNetwork(spotId: number | null): void {
-    // Le service n'utilise que .ok et .text() des réponses (vol.service.ts, request()).
+  /** Coupe le réseau et répond à ce que loadReport attend de chaque source. */
+  function stubNetwork(entries = [localSite({ id: 42834 })]): void {
+    // SpotAiR n'utilise que .ok/.text() des réponses ; le fichier local, .json().
     vi.stubGlobal('fetch', (input: unknown) => {
       const url = String(input);
       if (url.includes('bootdata')) {
         return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdataResponse) });
       }
-      // Le site testé provient de la liste SpotAiR ; les balises restent vides.
-      if (url.includes('spots-get')) {
-        return Promise.resolve({ ok: true, text: () => Promise.resolve(spotsResponse(spotId)) });
-      }
+      // Les balises restent vides dans ces tests.
       if (url.includes('releves-get')) {
         return Promise.resolve({ ok: true, text: () => Promise.resolve(emptySpotAirEnvelope) });
+      }
+      // Les sites parapente viennent du fichier local public/data/sites-parapente.json.
+      if (url.includes('data/sites-parapente.json')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(localSitesFile(entries)) });
       }
       // Les autres requêtes sont les prévisions Open-Meteo des sites.
       return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteoResponse) });
@@ -392,8 +375,8 @@ describe('VolService — page publique SpotAiR des sites', () => {
     vi.unstubAllGlobals();
   });
 
-  it("construit l'URL publique du site depuis son id SpotAiR", async () => {
-    stubNetwork(42834);
+  it("construit l'URL publique du site depuis son id du fichier local", async () => {
+    stubNetwork();
 
     const report = await service.loadReport(150, 3);
 
@@ -405,24 +388,44 @@ describe('VolService — page publique SpotAiR des sites', () => {
     expect(result?.spot.url).toBe(spotairUrl);
   });
 
-  it("laisse l'URL à null quand le site n'expose pas d'id", async () => {
-    stubNetwork(null);
+  it('réunit en un seul site plusieurs entrées qui désignent la même aire', async () => {
+    // Deux décollages à quelques mètres l'un de l'autre : arrondis à deux décimales
+    // identiques → un seul groupe, comme dans le fichier de production.
+    stubNetwork([
+      localSite({ id: 42834 }),
+      localSite({ id: 42835, nom: 'Chaudefonds Est', lat: 47.5616, lon: -1.5509 }),
+    ]);
 
     const report = await service.loadReport(150, 3);
 
     expect(report.errors).toEqual([]);
-    expect(report.spots.length).toBeGreaterThan(0);
-    for (const spot of report.spots) {
-      expect(spot.url).toBeNull();
-    }
+    expect(report.spots.length).toBe(1);
+    // Le groupe conserve l'id de la première entrée pour composer son URL publique.
+    expect(report.spots[0].url).toContain(spotairUrl);
+  });
+
+  it('écarte les sites treuil et ceux sans coordonnées du fichier local', async () => {
+    stubNetwork([
+      // Bit 8 (treuil) posé : exclu même si le bit 1 (parapente) est aussi présent.
+      localSite({ id: 9, nom: 'Treuil locale', type: 9 }),
+      // Coordonnées manquantes : impossible de les situer dans le rayon.
+      localSite({ id: 8, nom: 'Sans position', lat: null, lon: null }),
+    ]);
+
+    const report = await service.loadReport(150, 3);
+
+    expect(report.errors).toEqual([]);
+    expect(report.spots).toEqual([]);
   });
 });
 
 /**
  * Stabilité de la ville de référence : recherche Nominatim et centrage du rayon.
  *
- * Le service doit interroger SpotAiR dans une boîte centrée sur la ville demandée
- * (et non plus Nantes uniquement) sans toucher aux règles de vol elles-mêmes.
+ * Le service doit envoyer ses requêtes de balises SpotAiR dans une boîte centrée
+ * sur la ville demandée (et non plus Nantes uniquement) sans toucher aux règles
+ * de vol elles-mêmes ; les sites du fichier local public/data/sites-parapente.json
+ * sont conservés s'ils tombent dans le rayon, écartés sinon.
  */
 describe('VolService — ville de référence', () => {
   /** Réponse Nominatim simulée : homonymes à distinguer et résultat sans nom. */
@@ -585,21 +588,6 @@ describe('VolService — ville de référence', () => {
 
   it('centre le rayon sur la ville demandée et exclut les sites trop lointains', async () => {
     const toulouse: ReferenceCity = { label: 'Toulouse, France', lat: 43.604, lon: 1.444 };
-    // Le site simulé est à environ 2 km de Toulouse et plus de 450 km de Nantes.
-    const spotEnvelope = JSON.stringify({
-      code: '200',
-      msg: '',
-      data: [
-        {
-          latitude: 43.621,
-          longitude: 1.451,
-          type: 1,
-          orientations: 1,
-          noms: { fr: 'Chaudefonds' },
-          niveau: '',
-        },
-      ],
-    });
     const emptyEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
     const openMeteo = JSON.stringify({
       current: {
@@ -620,41 +608,45 @@ describe('VolService — ville de référence', () => {
       JSON.stringify({ spots: 'cles-spots-test', balises: 'cles-balises-test' }) +
       ';';
 
-    // Les bornes de la boîte SpotAiR voyagent dans le corps POST, pas dans l'URL.
-    const spotairBodies: string[] = [];
+    // Les bornes de la boîte SpotAiR voyagent dans le corps POST, pas dans l'URL :
+    // on les capture sur la requête des balises (une par loadReport).
+    const beaconBodies: string[] = [];
     vi.stubGlobal('fetch', (input: unknown, init?: { body?: string }) => {
       const url = String(input);
       if (url.includes('bootdata')) {
         return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdata) });
       }
-      if (url.includes('spots-get')) {
-        spotairBodies.push(init?.body ?? '');
-        return Promise.resolve({ ok: true, text: () => Promise.resolve(spotEnvelope) });
-      }
+      // Les balises SpotAiR restent vides dans ces tests.
       if (url.includes('releves-get')) {
+        beaconBodies.push(init?.body ?? '');
         return Promise.resolve({ ok: true, text: () => Promise.resolve(emptyEnvelope) });
+      }
+      // Fichier local simulé : un site à ~2 km de Toulouse et plus de 450 km de Nantes.
+      if (url.includes('data/sites-parapente.json')) {
+        const toulouseSites = localSitesFile([localSite({ lat: 43.621, lon: 1.451 })]);
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(toulouseSites) });
       }
       return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteo) });
     });
 
     const service = new VolService(new SpotsCacheService());
 
-    // Ville par défaut (Nantes) : le site simulé est trop loin et disparaît.
+    // Ville par défaut (Nantes) : le site du fichier local est trop loin et disparaît.
     const defaultReport = await service.loadReport(150, 3);
     expect(defaultReport.spots).toEqual([]);
 
-    // Toulouse comme référence : la même réponse SpotAiR donne un site à ~2 km.
+    // Toulouse comme référence : le même fichier local donne un site à ~2 km.
     const toulouseReport = await service.loadReport(150, 3, toulouse);
     expect(toulouseReport.errors).toEqual([]);
     expect(toulouseReport.spots.map((candidate) => candidate.nom)).toContain('Chaudefonds');
     expect(toulouseReport.spots[0].km).toBeLessThan(20);
 
-    // Deux boîtes distinctes ont été demandées : l'une autour de Toulouse,
+    // Deux boîtes de balises distinctes ont été demandées : l'une autour de Toulouse,
     // l'autre autour de Nantes (comparaison des bords nord de chaque boîte).
-    expect(spotairBodies.length).toBe(2);
-    // 47,2°N + ~1,4° ≈ 48,6° (Nantes) ; 43,6°N + ~1,4° ≈ 45,0° (Toulouse).
-    expect(spotairBodies.some((body) => body.includes('nord=45.'))).toBe(true);
-    expect(spotairBodies.some((body) => body.includes('nord=48.'))).toBe(true);
+    expect(beaconBodies.length).toBe(2);
+    // 47,2°N + ~1,5° ≈ 48,7° (Nantes) ; 43,6°N + ~1,5° ≈ 45,1° (Toulouse).
+    expect(beaconBodies.some((body) => body.includes('nord=45.'))).toBe(true);
+    expect(beaconBodies.some((body) => body.includes('nord=48.'))).toBe(true);
   });
 });
 
@@ -681,32 +673,36 @@ function dayHours(dateKey: string, hours: number[] = [8, 9]): string[] {
   return hours.map((hh) => `${dateKey}T${String(hh).padStart(2, '0')}:00`);
 }
 
+/** Une entrée du fichier local public/data/sites-parapente.json : site Chaudefonds près de Nantes. */
+function localSite(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 12345,
+    nom: 'Chaudefonds',
+    lat: 47.56,
+    lon: -1.55, // Près de Nantes (47.218, -1.554) : ~35 km.
+    type: 1, // Bit 1 (parapente) posé ; le bit 8 (treuil) reste vide.
+    orientations: 1,
+    defavo: null,
+    niveau: '',
+    ...overrides,
+  };
+}
+
+/** Contenu du fichier local public/data/sites-parapente.json pour les tests de VolService. */
+function localSitesFile(entries = [localSite()]): { sites: unknown[] } {
+  return { sites: entries };
+}
+
 describe('VolService — prévisions de J à J+N', () => {
   /** Réponse simulée de bootdata.js.php : les clés API publiques SpotAiR. */
   const bootdata = `var apiKeys=${JSON.stringify({ spots: 'cles-spots-test', balises: 'cles-balises-test' })};`;
-
-  /** Réponse simulée de spots-get.php ; un site parapente près de Nantes (rayon 150 km). */
-  const spotsResponse = JSON.stringify({
-    code: '200',
-    msg: '',
-    data: [
-      {
-        id: 12345,
-        type: 1, // Bit parapente posé ; bit treuil absent.
-        orientations: 1, // Masque secteur nord : vent de 0° idéal pour ce site.
-        noms: { fr: 'Chaudefonds' },
-        latitude: 47.56,
-        longitude: -1.55, // Près de Nantes (47.218, -1.554) : ~35 km.
-      },
-    ],
-  });
 
   afterEach(() => vi.unstubAllGlobals());
 
   it("commence aujourd'hui et écarte les heures déjà passées", async () => {
     // now = 10 h 30 + 30 min de décalage → 11 h : seules les heures 11 et 12 restent.
     const times = [...dayHours('2026-12-03', [9, 10, 11]), ...dayHours('2026-12-04', [8])];
-    stubNetworkForDays(bootdata, spotsResponse, openMeteoFlyable('2026-12-03T10:30', times));
+    stubNetworkForDays(bootdata, openMeteoFlyable('2026-12-03T10:30', times));
 
     const report = await new VolService(new SpotsCacheService()).loadReport(150, 1);
     expect(report.errors).toEqual([]);
@@ -730,7 +726,7 @@ describe('VolService — prévisions de J à J+N', () => {
       // Au-delà de l'horizon J+3 : cette journée ne doit rien influencer.
       ...dayHours('2026-12-07'),
     ];
-    stubNetworkForDays(bootdata, spotsResponse, openMeteoFlyable('2026-12-03T07:00', times));
+    stubNetworkForDays(bootdata, openMeteoFlyable('2026-12-03T07:00', times));
 
     const report = await new VolService(new SpotsCacheService()).loadReport(150, 3);
     const result = report.results[0];
@@ -742,20 +738,20 @@ describe('VolService — prévisions de J à J+N', () => {
 });
 
 /** Simule les réponses réseau pour les tests de jours multiples. */
-function stubNetworkForDays(bootdata: string, spotsResponse: string, openMeteoBody = '{}'): void {
+function stubNetworkForDays(bootdata: string, openMeteoBody = '{}'): void {
   vi.stubGlobal('fetch', (input: unknown) => {
     const url = String(input);
     if (url.includes('bootdata')) {
       return Promise.resolve({ ok: true, text: () => Promise.resolve(bootdata) });
     }
-    // Les sites parapente viennent de spots-get.php.
-    if (url.includes('spots-get')) {
-      return Promise.resolve({ ok: true, text: () => Promise.resolve(spotsResponse) });
-    }
     // Les balises météo SpotAiR restent vides dans ces tests.
     const emptyEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
     if (url.includes('releves-get')) {
       return Promise.resolve({ ok: true, text: () => Promise.resolve(emptyEnvelope) });
+    }
+    // Les sites parapente viennent du fichier local public/data/sites-parapente.json.
+    if (url.includes('data/sites-parapente.json')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(localSitesFile()) });
     }
     return Promise.resolve({ ok: true, text: () => Promise.resolve(openMeteoBody) });
   });

@@ -5,28 +5,39 @@ import { VolService } from './vol.service';
 /**
  * Stabilité du repli sur le cache local quand le site SpotAiR est indisponible.
  *
- * Les données « sites » (clés API, liste des spots, balises) doivent rester
- * affichées depuis la dernière réception correcte ; les prévisions Open-Meteo,
- * elles, restent toujours en direct et ne sont jamais servies depuis ce cache.
+ * Les clés publiques et les balises — seules données encore fetchées depuis SpotAiR
+ * dans loadReport — doivent rester affichées à partir de la dernière réponse reçue
+ * correctement. Les sites parapente proviennent du fichier local
+ * public/data/sites-parapente.json, hébergé par l'application elle-même : quand
+ * SpotAiR est indisponible, ce fichier reste accessible. Les prévisions Open-Meteo
+ * restent toujours en direct et ne sont jamais servies depuis ce cache.
  */
 
 const bootdataResponse = `var apiKeys=${JSON.stringify({ spots: 'cles-spots-test', balises: 'cles-balises-test' })};`;
-const emptySpotAirEnvelope = JSON.stringify({ code: '200', msg: '', data: [] });
 
-/** Réponse simulée de spots-get.php, calquée sur le site Chaudefonds. */
-function spotsResponse(spotId: number | null): string {
-  const spot: Record<string, unknown> = {
-    latitude: 47.5614,
-    longitude: -0.9087,
-    type: 1,
-    orientations: 1,
-    noms: { fr: 'Chaudefonds' },
-    niveau: 'débutant',
-  };
-  if (spotId !== null) {
-    spot['id'] = spotId;
-  }
-  return JSON.stringify({ code: '200', msg: '', data: [spot] });
+/** Contenu du fichier local public/data/sites-parapente.json (site près de Nantes). */
+const localSites = {
+  sites: [
+    { id: 12345, nom: 'Chaudefonds', lat: 47.56, lon: -1.55, type: 1, orientations: 1, defavo: null, niveau: '' },
+  ],
+};
+
+/** Balise SpotAiR fraîche près du site, relevé d'il y a dix minutes. */
+function beaconsResponse(): string {
+  const dateReleve = Math.floor(Date.now() / 1000) - 600;
+  return JSON.stringify({
+    code: '200',
+    msg: '',
+    data: [
+      {
+        latitude: 47.56,
+        longitude: -1.55,
+        nom: 'Balise test',
+        active: true,
+        releves: [{ date_releve: dateReleve, vmoy: 15, direction: 0, vmax: 20 }],
+      },
+    ],
+  });
 }
 
 /** Vent constant et volable : 15 km/h de nord, rafales à 20. */
@@ -45,13 +56,18 @@ function jsonResponse(body: string): { ok: boolean; text: () => Promise<string> 
   return { ok: true, text: () => Promise.resolve(body) };
 }
 
-/** Réseau nominal : SpotAiR (clés, sites, balises) et Open-Meteo répondent. */
+/** Réponse de type Response minimale pour le fichier local (.json() y est utilisé). */
+function localSitesResponse(): { ok: boolean; json: () => Promise<{ sites: unknown[] }> } {
+  return { ok: true, json: () => Promise.resolve(localSites) };
+}
+
+/** Réseau nominal : SpotAiR (clés + balises), fichier local et Open-Meteo répondent. */
 function stubNominalNetwork(): void {
   vi.stubGlobal('fetch', (input: unknown) => {
     const url = String(input);
     if (url.includes('bootdata')) return Promise.resolve(jsonResponse(bootdataResponse));
-    if (url.includes('spots-get')) return Promise.resolve(jsonResponse(spotsResponse(42834)));
-    if (url.includes('releves-get')) return Promise.resolve(jsonResponse(emptySpotAirEnvelope));
+    if (url.includes('releves-get')) return Promise.resolve(jsonResponse(beaconsResponse()));
+    if (url.includes('data/sites-parapente.json')) return Promise.resolve(localSitesResponse());
     return Promise.resolve(jsonResponse(openMeteoResponse));
   });
 }
@@ -78,12 +94,10 @@ describe('VolService — repli sur le cache local des données SpotAiR', () => {
 
     expect(await cache.read<string>('spotair/keys')).not.toBeNull();
     // La valeur cachée est le tableau brut SpotAiR, déjà parsé par spotAirPost.
-    // La clé embarque la ville de référence : la boîte SpotAiR change avec elle.
+    // getBeacons reçoit radiusKm + 10 : le rayon est donc « r160 », aux coordonnées de Nantes.
     const nantes = '47.218|-1.554';
-    const spots = await cache.read<unknown[]>(`spotair/spots/${nantes}|r150`);
-    expect(JSON.stringify(spots?.value ?? [])).toContain('Chaudefonds');
-    // getBeacons reçoit radiusKm + 10 : le rayon est donc bien « r160 ».
-    expect(await cache.read<unknown>(`spotair/beacons/${nantes}|r160`)).not.toBeNull();
+    const beacons = await cache.read<unknown[]>(`spotair/beacons/${nantes}|r160`);
+    expect(JSON.stringify(beacons?.value ?? '')).toContain('Balise test');
   });
 
   it('continue d’afficher les sites connus quand SpotAiR est hors-ligne', async () => {
@@ -91,9 +105,11 @@ describe('VolService — repli sur le cache local des données SpotAiR', () => {
     stubNominalNetwork();
     await service.loadReport(150, 3);
 
-    // 2) SpotAiR devient injoignable ; Open-Meteo reste disponible.
+    // 2) SpotAiR devient injoignable ; Open-Meteo et le fichier de sites local,
+    // hébergé par l'application elle-même, restent disponibles.
     vi.stubGlobal('fetch', (input: unknown) => {
       const url = String(input);
+      if (url.includes('data/sites-parapente.json')) return Promise.resolve(localSitesResponse());
       if (url.includes('open-meteo.com')) return Promise.resolve(jsonResponse(openMeteoResponse));
       return Promise.reject(new TypeError(`fetch failed : ${url}`));
     });
@@ -115,23 +131,24 @@ describe('VolService — repli sur le cache local des données SpotAiR', () => {
     await expect(service.loadReport(150, 3)).rejects.toThrow(/échec HTTP/);
   }, 60_000);
 
-  it('sert les sites du cache quand seule la liste des spots échoue', async () => {
+  it('garde les balises du cache quand seule leur requête SpotAiR échoue', async () => {
     // Une première visite complète remplit le cache (réseau nominal).
     stubNominalNetwork();
     await service.loadReport(150, 3);
 
-    // Seule la requête des sites devient injoignable ; clés et balises répondent.
+    // Seule la requête des balises devient injoignable ; clés et fichier local répondent.
     vi.stubGlobal('fetch', (input: unknown) => {
       const url = String(input);
-      if (url.includes('open-meteo.com')) return Promise.resolve(jsonResponse(openMeteoResponse));
-      if (url.includes('spots-get')) return Promise.reject(new TypeError(`fetch failed : ${url}`));
+      if (url.includes('releves-get')) return Promise.reject(new TypeError(`fetch failed : ${url}`));
       if (url.includes('bootdata')) return Promise.resolve(jsonResponse(bootdataResponse));
-      return Promise.resolve(jsonResponse(emptySpotAirEnvelope));
+      if (url.includes('data/sites-parapente.json')) return Promise.resolve(localSitesResponse());
+      return Promise.resolve(jsonResponse(openMeteoResponse));
     });
 
     const report = await service.loadReport(150, 3);
 
     expect(report.spots.map((spot) => spot.nom)).toContain('Chaudefonds');
-    expect(report.errors.some((error) => error.includes('repli sur le cache local'))).toBe(true);
+    // Les balises proviennent du cache : l'utilisateur est informé du repli.
+    expect(report.errors.some((error) => error.includes('repli sur le cache local pour les balises'))).toBe(true);
   }, 60_000);
 });
