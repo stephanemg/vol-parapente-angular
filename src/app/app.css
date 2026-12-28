@@ -678,3 +678,16 @@ a.name {
 
 
 
+
+
+/* Lien discret de synchronisation SpotAiR dans le pied de page. */
+.sync-link a {
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.sync-link a:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
