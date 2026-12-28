@@ -3,7 +3,6 @@ import { vi } from 'vitest';
 import { App } from './app';
 import { FlightReport, SiteResult } from './vol.models';
 import { CookieService } from './cookie.service';
-import { SpotsCacheService } from './spots-cache.service';
 import { VolService } from './vol.service';
 
 /** Efface tous les cookies : chaque test repart d'un navigateur vierge. */
@@ -161,7 +160,7 @@ describe('App', () => {
       direction: 0,
       gust: 12,
       source: 'Open-Meteo',
-      beaconDistanceKm: null,
+      stationDistanceKm: null,
       goodHours: 0,
       days: [
         {
@@ -231,7 +230,7 @@ describe('App', () => {
       direction: 0,
       gust: 25,
       source: 'Open-Meteo',
-      beaconDistanceKm: null,
+      stationDistanceKm: null,
       goodHours: 0,
       days: [
         { date: { y: 2026, m: 12, d: 4 }, label: 'Demain', hours: [], windows: [] },
@@ -278,8 +277,8 @@ describe('App', () => {
     }
   });
 
-  it('colore le relevé « en ce moment » selon la distance de la balise au site', async () => {
-    const makeSitedResult = (name: string, beaconDistanceKm: number | null): SiteResult => ({
+  it('colore le relevé « en ce moment » selon la distance de la station au site', async () => {
+    const makeSitedResult = (name: string, stationDistanceKm: number | null): SiteResult => ({
       spot: {
         nom: name,
         lat: 47.218,
@@ -303,8 +302,8 @@ describe('App', () => {
       speed: 10,
       direction: 0,
       gust: 12,
-      source: `balise ${name}`,
-      beaconDistanceKm,
+      source: `station ${name}`,
+      stationDistanceKm,
       goodHours: 0,
       days: [],
     });
@@ -312,7 +311,7 @@ describe('App', () => {
       ...fakeReport,
       isEmpty: false,
       results: [
-        makeSitedResult('Sans balise', null),
+        makeSitedResult('Sans station', null),
         makeSitedResult('Près', 8),
         makeSitedResult('Limite', 15),
         makeSitedResult('Exactement 20', 20),
@@ -331,7 +330,7 @@ describe('App', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('main > section.card')[0].querySelectorAll('.source'),
     );
     expect(sourceSpans.length).toBe(5);
-    // Sans balise ou à ≤ 10 km : le relevé reste neutre.
+    // Sans station ou à ≤ 10 km : le relevé reste neutre.
     expect(sourceSpans[0]?.classList.contains('limit')).toBe(false);
     expect(sourceSpans[0]?.classList.contains('far')).toBe(false);
     expect(sourceSpans[1]?.classList.contains('limit')).toBe(false);
@@ -366,7 +365,7 @@ describe('App', () => {
       direction: 20,
       gust: 20,
       source: 'test',
-      beaconDistanceKm: null,
+      stationDistanceKm: null,
       goodHours: 3,
       days: [
         {
@@ -837,7 +836,7 @@ describe('App — consentement aux cookies et ville mémorisée', () => {
 });
 
 describe('VolService — règles de calcul du rapport', () => {
-  const service = new VolService(new SpotsCacheService());
+  const service = new VolService();
   const spot = {
     nom: 'Site de test',
     lat: 47.218,
@@ -938,7 +937,7 @@ describe('App — lien vers la page SpotAiR du site', () => {
           direction: 0,
           gust: 20,
           source: 'Open-Meteo',
-          beaconDistanceKm: null,
+          stationDistanceKm: null,
           goodHours: 0,
           days: [
             {

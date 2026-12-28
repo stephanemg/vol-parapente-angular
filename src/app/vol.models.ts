@@ -29,16 +29,16 @@ export interface ReferenceCity {
   lon: number;
 }
 
-/** Un site de décollage retenu après filtrage des données SpotAiR. */
+/** Un site de décollage retenu après filtrage. */
 export interface Spot {
   nom: string;
   lat: number;
   lon: number;
   /** Distance arrondie en kilomètres depuis la ville de référence choisie. */
   km: number;
-  /** Lien vers la page SpotAiR du site (https://www.spotair.mobi/spot/<id>) ; null si inconnue. */
+  /** Lien vers la page publique du site ; null si l'identifiant est inconnu. */
   url: string | null;
-  /** Masque binaire des orientations SpotAiR; null signifie inconnu. */
+  /** Masque binaire des orientations favorables au décollage ; null signifie inconnu. */
   orientations: number | null;
   niveau: string;
   override: OrientationOverride | null;
@@ -78,12 +78,19 @@ export interface SpotForecast {
   sunDays: DaySunTimes[];
 }
 
-/** Le relevé récent de vent fourni par une balise SpotAiR. */
-export interface BeaconReading {
-  date: number | null;
-  averageSpeed: number | null;
-  direction: number | null;
-  maximumSpeed: number | null;
+/** Un relevé de vent récent fourni par une station physique (OpenWindMap, etc.). */
+export interface WindStation {
+  name: string;
+  lat: number;
+  lon: number;
+  /** Vitesse moyenne du vent en km/h ; null si inconnue. */
+  averageSpeedKmh: number | null;
+  /** Direction météorologique (d'où vient le vent), en degrés. */
+  directionDeg: number | null;
+  /** Rafales maximales en km/h ; null si inconnues. */
+  gustKmh: number | null;
+  /** Horodatage du relevé, en millisecondes depuis epoch. */
+  observedAtMs: number;
 }
 
 /** Une journée de prévisions et ses périodes de vol possibles. */
@@ -116,8 +123,8 @@ export interface SiteResult {
   gust: number | null;
   source: string;
 
-  /** Distance balise ↔ site en kilomètres ; null quand aucune balise n'est retenue. */
-  beaconDistanceKm: number | null;
+  /** Distance station ↔ site en kilomètres ; null quand aucune station n'est retenue. */
+  stationDistanceKm: number | null;
   /** Nombre d'heures volables durant l'horizon sélectionné. */
   goodHours: number;
   days: DayForecast[];
@@ -141,3 +148,4 @@ export interface FlightEvaluation {
   flyable: boolean;
   reason: string;
 }
+

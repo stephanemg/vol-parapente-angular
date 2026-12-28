@@ -1,9 +1,9 @@
 import { createStore, set } from 'idb-keyval';
 import { SpotsCacheService } from './spots-cache.service';
 
-describe('SpotsCacheService — cache local des données SpotAiR', () => {
+describe('SpotsCacheService — cache local des données des sources', () => {
   // Magasin brut, servi aux tests qui écrivent une valeur sans enveloppe.
-  const rawStore = createStore('vol-parapente', 'spotair');
+  const rawStore = createStore('vol-parapente', 'sources');
   let service: SpotsCacheService;
 
   beforeEach(async () => {
@@ -13,9 +13,9 @@ describe('SpotsCacheService — cache local des données SpotAiR', () => {
 
   it('relit une valeur mise en cache, avec son horodatage', async () => {
     const before = Date.now();
-    await service.write('spotair/spots/r150', '[{ "nom": "Chaudefonds" }]');
+    await service.write('openwindmap/stations', '[{ "nom": "Chaudefonds" }]');
 
-    const entry = await service.read<string>('spotair/spots/r150');
+    const entry = await service.read<string>('openwindmap/stations');
 
     expect(entry).not.toBeNull();
     expect(entry?.value).toBe('[{ "nom": "Chaudefonds" }]');
@@ -51,3 +51,4 @@ describe('SpotsCacheService — cache local des données SpotAiR', () => {
     await expect(service.read<string>('b')).resolves.toBeNull();
   });
 });
+

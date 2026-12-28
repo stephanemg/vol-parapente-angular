@@ -1,10 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { SpotsCacheService } from './spots-cache.service';
-
 import {
-
-  BeaconReading,
 
   CalendarDate,
 
@@ -29,6 +25,8 @@ import {
   SpotForecast,
 
   WindHour,
+
+  WindStation,
 
 } from './vol.models';
 
@@ -98,16 +96,6 @@ export interface LocalSitesFile {
 
 export class VolService {
 
-  /** Cache local des données SpotAiR : repli quand l'API est indisponible. */
-
-  constructor(
-
-    private readonly spotAirCache: SpotsCacheService,
-
-  ) {}
-
-
-
   /** Notices « repli sur le cache » accumulées pendant la construction d'un rapport. */
 
   private cacheNotices: string[] = [];
@@ -142,29 +130,21 @@ export class VolService {
 
   /** Un relevé plus ancien que cette durée n'est plus considéré « en ce moment ». */
 
-  private readonly beaconFreshnessSeconds = 3600;
+  private readonly stationFreshnessSeconds = 3600;
 
 
 
-  // Ces adresses sont publiques, comme dans la version HTML autonome.
+  /** URL de l'API OpenWindMap pour lister les stations avec leurs derniers relevés. */
 
-  private readonly spotAirHost = 'https://www.spotair.mobi';
+  private readonly openwindmapUrl = 'https://api.openwindmap.org/v1/live/all';
 
-  private readonly bootDataUrl = `${this.spotAirHost}/js/com.pedro.kelspot.bootdata.js.php`;
 
-  /** Préfixe des pages publiques de site SpotAiR : https://www.spotair.mobi/spot/<id>. */
-
-  private readonly spotPagePrefix = `${this.spotAirHost}/spot/`;
-
-  private readonly dataHost = 'https://data.spotair.mobi';
 
   private readonly openMeteoUrl = 'https://api.open-meteo.com/v1/forecast';
 
   /** Recherche de villes Nominatim (OpenStreetMap) pour la ville de référence. */
 
   private readonly nominatimUrl = 'https://nominatim.openstreetmap.org/search';
-
-
 
   // SpotAiR utilise les bits de type pour indiquer les pratiques.
 
@@ -173,6 +153,10 @@ export class VolService {
   private readonly winchType = 8;
 
   private readonly excludedNames = ['coutures', 'brain', 'chemellier', 'couffe', 'mathurin'];
+
+  // Préfixe des URL publiques des sites pour le lien « voir la page ».
+
+  private readonly spotPagePrefix = 'https://www.spotair.mobi/spot/';
 
   private readonly directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 
@@ -300,11 +284,9 @@ export class VolService {
 
 
 
-    const keys = await this.getSpotAirKeys();
+    const spots = await this.getSpots(referenceCity, radiusKm);
 
-    const spots = await this.getSpots(keys.spots, referenceCity, radiusKm);
-
-    const beacons = await this.getBeacons(keys.balises, referenceCity, radiusKm + 10);
+    const stations = await this.fetchWindStations(referenceCity, radiusKm + 10);
 
 
 
@@ -376,12 +358,10 @@ export class VolService {
 
     for (const { spot, forecast } of forecasts) {
 
-      // « En ce moment » : la balise SpotAiR active la plus proche du site dont le
-      // relevé est récent ; les données interpolées d'Open-Meteo ne servent jamais.
+      // « En ce moment » : la station météo physique la plus proche du site dont le relevé est récent.
+      const station = this.findNearestStation(spot, stations, nowTimestamp);
 
-      const beacon = this.findNearestBeacon(spot, beacons, nowTimestamp);
-
-      const current = this.getCurrentConditions(spot, beacon);
+      const current = this.getCurrentConditions(spot, station);
 
       const evaluation = this.evaluateMoment(current.speed, current.direction, {
 
@@ -485,7 +465,7 @@ export class VolService {
 
         source: current.source,
 
-        beaconDistanceKm: current.beaconDistanceKm,
+        stationDistanceKm: current.stationDistanceKm,
 
         goodHours,
 
@@ -1661,176 +1641,6 @@ export class VolService {
 
 
 
-  /**
-
-   * Récupère une donnée SpotAiR avec repli sur le cache local.
-
-   *
-
-   * Chaque réponse valide est archivée pour que, si l'API devient injoignable,
-
-   * les sites connus restent affichés depuis la dernière réception correcte.
-
-   * Les prévisions Open-Meteo ne passent jamais par ce cache.
-
-   */
-
-  private async fetchWithCache<T>(
-
-    cacheKey: string,
-
-    label: string,
-
-    live: () => Promise<T>,
-
-  ): Promise<T> {
-
-    try {
-
-      const value = await live();
-
-      await this.spotAirCache.write(cacheKey, value);
-
-      return value;
-
-    } catch (error) {
-
-      const cached = await this.spotAirCache.read<T>(cacheKey);
-
-      if (cached !== null) {
-
-        const date = new Date(cached.savedAt).toLocaleDateString('fr-FR', {
-
-          day: '2-digit',
-
-          month: '2-digit',
-
-        });
-
-        const notice = `Site SpotAiR injoignable : repli sur le cache local pour ${label} (dernière réception le ${date}).`;
-
-        if (!this.cacheNotices.includes(notice)) {
-
-          this.cacheNotices.push(notice);
-
-        }
-
-        return cached.value;
-
-      }
-
-      throw error;
-
-    }
-
-  }
-
-
-
-  /** Récupère les clés publiques SpotAiR, mises à jour à chaque lancement. */
-
-  private async getSpotAirKeys(): Promise<{ spots: string; balises: string }> {
-
-    const source = await this.fetchWithCache('spotair/keys', 'les clés publiques', () =>
-
-      this.request(this.bootDataUrl),
-
-    );
-
-    const match = /apiKeys\s*=\s*(\{.*?\})/s.exec(source);
-
-
-
-    if (!match) {
-
-      throw new Error('apiKeys introuvables dans bootdata.js.php (site modifié ?)');
-
-    }
-
-
-
-    const keys = this.asObject(JSON.parse(match[1]), 'SpotAiR');
-
-    const spots = this.textProperty(keys, 'spots');
-
-    const balises = this.textProperty(keys, 'balises');
-
-    if (!spots || !balises) {
-
-      throw new Error('Les clés SpotAiR des sites ou des balises sont absentes.');
-
-    }
-
-    return { spots, balises };
-
-  }
-
-
-
-  /** Envoie un formulaire à l'API SpotAiR et vérifie sa réponse. */
-
-  private async spotAirPost(path: string, payload: URLSearchParams, key: string): Promise<unknown> {
-
-    const body = await this.request(`${this.dataHost}${path}`, {
-
-      method: 'POST',
-
-      headers: {
-
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-
-        'X-Spotair-Apikey': key,
-
-      },
-
-      body: payload.toString(),
-
-    });
-
-
-
-    let response: JsonObject;
-
-    try {
-
-      response = this.asObject(JSON.parse(body), 'SpotAiR');
-
-    } catch (error: unknown) {
-
-      if (error instanceof SyntaxError) {
-
-        throw new Error('réponse SpotAiR non JSON');
-
-      }
-
-      throw error;
-
-    }
-
-
-
-    const code = String(response['code']);
-
-    const data = response['data'];
-
-    if (!['200', '0'].includes(code) && data == null) {
-
-      throw new Error(`réponse SpotAiR anormale : ${String(response['msg'] ?? '')}`);
-
-    }
-
-    if (data === undefined) {
-
-      throw new Error('réponse SpotAiR sans données');
-
-    }
-
-    return data;
-
-  }
-
-
-
   /** Construit les quatre coordonnées de la boîte autour de Nantes. */
 
   private boxAround(lat: number, lon: number, radiusKm: number): Record<string, number> {
@@ -1898,8 +1708,6 @@ export class VolService {
   /** Retourne tous les spots parapente acceptés dans le rayon demandé. */
 
   private async getSpots(
-
-    key: string,
 
     referenceCity: ReferenceCity,
 
@@ -2090,119 +1898,6 @@ export class VolService {
   }
 
 
-
-  /** Regroupe les champs d'un site ou d'un de ses décollages enfants. */
-
-  private addSpotEntry(group: SpotGroup, entry: JsonObject): void {
-
-    // Le premier appel porte le site lui-même : on retient son id pour la page publique
-
-    // (ou celui du décollage si le site parent n'en expose pas).
-
-    if (group.id === null) {
-
-      group.id = this.numberProperty(entry, 'id');
-
-    }
-
-
-
-    const type = this.numberProperty(entry, 'type') ?? 0;
-
-    group.type |= type;
-
-
-
-    if ((type & this.paraglidingType) !== 0) {
-
-      const orientations = this.numberProperty(entry, 'orientations');
-
-      if (orientations) {
-
-        group.orientations = (group.orientations ?? 0) | orientations;
-
-      }
-
-
-
-      const defavo = this.numberProperty(entry, 'orientations_defavo');
-
-      if (defavo !== null) {
-
-        group.defavo = group.defavo === null ? defavo : group.defavo & defavo;
-
-      }
-
-    }
-
-
-
-    const names = this.readNames(entry['noms']);
-
-    const name =
-
-      names['fr'] ??
-
-      names['en'] ??
-
-      Object.values(names).find((candidate) => candidate.trim()) ??
-
-      this.textProperty(entry, 'nom');
-
-    if (name && !group.names.includes(name)) {
-
-      group.names.push(name);
-
-    }
-
-
-
-    const level = entry['niveau'];
-
-    if (typeof level === 'string' || typeof level === 'number') {
-
-      if (String(level)) {
-
-        group.levels.push(String(level));
-
-      }
-
-    }
-
-  }
-
-
-
-  /** Lit les noms traduits sans supposer la forme des données JSON. */
-
-  private readNames(value: unknown): Record<string, string> {
-
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-
-      return {};
-
-    }
-
-
-
-    const names: Record<string, string> = {};
-
-    for (const [language, name] of Object.entries(value)) {
-
-      if (typeof name === 'string' && name.trim()) {
-
-        names[language] = name;
-
-      }
-
-    }
-
-    return names;
-
-  }
-
-
-
   /** Normalise un nom pour ignorer les accents et les tirets. */
 
   private normalizeName(name: string): string {
@@ -2270,152 +1965,6 @@ export class VolService {
     }
 
     return best?.override ?? null;
-
-  }
-
-
-
-  /** Construit la liste des balises météo dans la zone demandée. */
-
-  private async getBeacons(
-
-    key: string,
-
-    referenceCity: ReferenceCity,
-
-    radiusKm: number,
-
-  ): Promise<Beacon[]> {
-
-    const bounds = this.boxAround(referenceCity.lat, referenceCity.lon, radiusKm);
-
-    const payload = new URLSearchParams({
-
-      sud: String(bounds['sud']),
-
-      nord: String(bounds['nord']),
-
-      ouest: String(bounds['ouest']),
-
-      est: String(bounds['est']),
-
-    });
-
-    // Clé de cache par ville et rayon : la boîte est déterministe pour les deux.
-
-    const raw = await this.fetchWithCache(
-
-      `spotair/beacons/${referenceCity.lat}|${referenceCity.lon}|r${radiusKm}`,
-
-      'les balises météo',
-
-      () => this.spotAirPost('/balises/releves-get.php', payload, key),
-
-    );
-
-
-
-    if (!Array.isArray(raw)) {
-
-      throw new Error('La liste de balises SpotAiR est invalide.');
-
-    }
-
-
-
-    return raw.flatMap((item: unknown) => {
-
-      if (typeof item !== 'object' || item === null || Array.isArray(item)) {
-
-        return [];
-
-      }
-
-      const beacon = item as JsonObject;
-
-      const latitude = this.numberProperty(beacon, 'latitude');
-
-      const longitude = this.numberProperty(beacon, 'longitude');
-
-      if (latitude === null || longitude === null) {
-
-        return [];
-
-      }
-
-
-
-      const readings = Array.isArray(beacon['releves']) ? beacon['releves'] : [];
-
-      const reading = this.readBeaconReading(readings[0]);
-
-      return [
-
-        {
-
-          name: this.textProperty(beacon, 'nom') ?? 'balise sans nom',
-
-          lat: latitude,
-
-          lon: longitude,
-
-          // Un champ « active » non vide est considéré comme vrai.
-
-          active: Boolean(beacon['active']),
-
-          reading,
-
-          km: this.roundEven(
-
-            this.distanceKm(latitude, longitude, referenceCity.lat, referenceCity.lon),
-
-          ),
-
-        },
-
-      ];
-
-    });
-
-  }
-
-
-
-  /** Adapte le dernier relevé connu d'une balise SpotAiR. */
-
-  private readBeaconReading(value: unknown): BeaconReading {
-
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-
-      return {
-
-        date: null,
-
-        averageSpeed: null,
-
-        direction: null,
-
-        maximumSpeed: null,
-
-      };
-
-    }
-
-
-
-    const reading = value as JsonObject;
-
-    return {
-
-      date: this.numberProperty(reading, 'date_releve'),
-
-      averageSpeed: this.numberProperty(reading, 'vmoy'),
-
-      direction: this.numberProperty(reading, 'direction'),
-
-      maximumSpeed: this.numberProperty(reading, 'vmax'),
-
-    };
 
   }
 
@@ -2781,38 +2330,216 @@ export class VolService {
 
 
 
-  /** Sélectionne la balise active la plus proche du site dont le relevé est récent. */
+  /** Accès sûr à une propriété objet d'un JSON déballé ; renvoie {} si absente ou invalide. */
 
-  private findNearestBeacon(spot: Spot, beacons: Beacon[], nowTimestamp: number): Beacon | null {
-
-    let nearest: Beacon | null = null;
-
-    let nearestDistance = Number.POSITIVE_INFINITY;
+  private child(object: JsonObject, key: string): JsonObject {
 
 
 
-    for (const beacon of beacons) {
+    return this.jsonObject(object[key]);
 
-      if (!beacon.active) {
+  }
+
+
+
+  /** Renvoie value tel quel s'il s'agit d'un objet JSON, sinon un objet vide. */
+
+  private jsonObject(value: unknown): JsonObject {
+
+
+
+    if (typeof value !== 'object' || value === null) {
+
+      return {};
+
+    }
+
+
+
+    return value as JsonObject;
+
+  }
+
+
+
+  /** Télécharge la liste complète des stations OpenWindMap avec leurs derniers relevés. */
+
+  private async liveAll(): Promise<JsonObject[]> {
+
+
+
+    const body = await this.request(this.openwindmapUrl);
+
+    const parsed: unknown = JSON.parse(body);
+
+
+
+    if (typeof parsed !== 'object' || parsed === null) {
+
+      throw new Error('réponse OpenWindMap invalide');
+
+    }
+
+
+
+    // L'API renvoie une enveloppe { doc, license, attribution, data } où data est la liste des stations.
+
+    const data = (parsed as JsonObject)['data'];
+
+
+
+    if (!Array.isArray(data)) {
+
+      throw new Error('réponse OpenWindMap invalide');
+
+    }
+
+
+
+    return data.filter((entry): entry is JsonObject => typeof entry === 'object' && entry !== null);
+
+  }
+
+
+
+  /** Interroge OpenWindMap et ne garde que les stations couvrant le rayon demandé. */
+
+  private async fetchWindStations(
+
+    referenceCity: ReferenceCity,
+
+    radiusKm: number,
+
+  ): Promise<WindStation[]> {
+
+
+
+    const data = await this.liveAll();
+
+    const stations: WindStation[] = [];
+
+
+
+    for (const entry of data) {
+
+      // Chaque entrée est directement { id, meta : { name }, location, measurements }.
+
+      const meta = this.child(entry, 'meta');
+
+      const location = this.child(entry, 'location');
+
+      const measurements = this.child(entry, 'measurements');
+
+
+
+      // La localisation OpenWindMap utilise latitude / longitude.
+
+      const lat = this.numberProperty(location, 'latitude');
+
+      const lon = this.numberProperty(location, 'longitude');
+
+      const averageSpeedKmh = this.numberProperty(measurements, 'wind_speed_avg') ?? null;
+
+
+
+      if (lat === null || lon === null || averageSpeedKmh === null) {
 
         continue;
 
       }
 
-      const distance = this.distanceKm(beacon.lat, beacon.lon, spot.lat, spot.lon);
 
-      const reading = beacon.reading;
+
+      // Les vitesses OpenWindMap sont déjà en km/h : aucune conversion n'est nécessaire.
+
+      const directionDeg = this.numberProperty(measurements, 'wind_heading') ?? null;
+
+      // L'API n'expose pas de rafale dédiée : wind_speed_max vaut le max observé sur la fenêtre.
+
+      const gustKmh = this.numberProperty(measurements, 'wind_speed_max') ?? null;
+
+      const observedAtMs = Date.parse(this.textProperty(measurements, 'date') ?? '');
+
+
+
+      if (!Number.isFinite(observedAtMs)) {
+
+        continue;
+
+      }
+
+
+
+      // Seules les stations couvrant le rayon demandé (ville de référence élargie) sont retenues.
+
+      const distance = this.distanceKm(lat, lon, referenceCity.lat, referenceCity.lon);
+
+      if (distance > radiusKm) {
+
+        continue;
+
+      }
+
+
+
+      stations.push({
+
+        name: this.textProperty(meta, 'name') ?? '',
+
+        lat,
+
+        lon,
+
+        averageSpeedKmh,
+
+        directionDeg,
+
+        gustKmh,
+
+        observedAtMs,
+
+      });
+
+    }
+
+
+
+    return stations;
+
+  }
+
+
+
+  /** Sélectionne la station météo OpenWindMap la plus proche du site dont le relevé est récent. */
+
+  private findNearestStation(spot: Spot, stations: WindStation[], nowTimestamp: number): WindStation | null {
+
+
+
+    let nearest: WindStation | null = null;
+
+    let nearestDistance = Number.POSITIVE_INFINITY;
+
+
+
+    for (const station of stations) {
 
       // Sans limite de distance : la plus proche prime toujours ; seule la fraîcheur
       // du relevé (moins d'une heure) garantit un état « en ce moment ».
 
+      const ageSeconds = nowTimestamp - station.observedAtMs / 1000;
+
+
+
       if (
 
-        reading.date === null ||
+        !Number.isFinite(station.observedAtMs) ||
 
-        nowTimestamp - reading.date > this.beaconFreshnessSeconds ||
+        ageSeconds > this.stationFreshnessSeconds ||
 
-        reading.averageSpeed === null
+        ageSeconds < -3600 ||
+
+        station.averageSpeedKmh === null
 
       ) {
 
@@ -2820,9 +2547,15 @@ export class VolService {
 
       }
 
+
+
+      const distance = this.distanceKm(station.lat, station.lon, spot.lat, spot.lon);
+
+
+
       if (distance < nearestDistance) {
 
-        nearest = beacon;
+        nearest = station;
 
         nearestDistance = distance;
 
@@ -2837,14 +2570,20 @@ export class VolService {
 
 
   /**
-   * Vent « en ce moment » : uniquement le relevé réel de la balise SpotAiR la plus
-   * proche, jamais les valeurs interpolées d'Open-Meteo. Sans balise exploitable,
-   * tout reste à null et l'évaluation répondra « pas de données ».
+
+   * Vent « en ce moment » : uniquement le relevé réel de la station météo OpenWindMap
+
+   * la plus proche du site, jamais les valeurs interpolées d'Open-Meteo. Sans station
+
+   * exploitable, tout reste à null et l'évaluation répondra « pas de données ».
+
    */
 
-  private getCurrentConditions(spot: Spot, beacon: Beacon | null): CurrentConditions {
+  private getCurrentConditions(spot: Spot, station: WindStation | null): CurrentConditions {
 
-    if (beacon === null) {
+
+
+    if (station === null || station.averageSpeedKmh === null) {
 
       return {
 
@@ -2854,11 +2593,13 @@ export class VolService {
 
         gust: null,
 
-        source: 'aucune balise',
+        source: 'aucune station météo',
 
-        // Sans balise retenue, aucune distance à colorer dans l'affichage.
 
-        beaconDistanceKm: null,
+
+        // Sans station retenue, aucune distance à colorer dans l'affichage.
+
+        stationDistanceKm: null,
 
       };
 
@@ -2866,32 +2607,31 @@ export class VolService {
 
 
 
-    const distance = this.distanceKm(beacon.lat, beacon.lon, spot.lat, spot.lon);
+    const distance = this.distanceKm(station.lat, station.lon, spot.lat, spot.lon);
+
+
 
     return {
 
-      speed: beacon.reading.averageSpeed,
+      speed: station.averageSpeedKmh,
 
-      direction: beacon.reading.direction,
+      direction: station.directionDeg,
 
-      gust: beacon.reading.maximumSpeed,
+      gust: station.gustKmh,
 
-      // Le nom de la balise et sa distance au site sont affichés dans les résultats.
+      // Le nom de la station + sa distance au site sont affichés dans les résultats.
 
-      source:
+      source: `station ${station.name} (${this.formatNumber(distance, 1)} km)`,
 
-        `balise ${beacon.name} (` +
 
-        `${this.formatNumber(distance, 1)} km)`,
 
       // La couleur du relevé « en ce moment » dépend de cette distance (orange > 10 km, rouge > 20 km).
 
-      beaconDistanceKm: distance,
+      stationDistanceKm: this.roundEven(distance),
 
     };
 
   }
-
 
 
   /** Renvoie les secteurs horaires idéaux [début°, fin°] d'un site (fin peut dépasser 360). */
@@ -3128,50 +2868,6 @@ export class VolService {
 
   }
 
-  /**
-   * Synchronise les sites depuis SpotAiR et régénère le fichier JSON local.
-   */
-  async syncSitesFromSpotAir(): Promise<void> {
-    const keys = await this.getSpotAirKeys();
-    const allSites: LocalSite[] = [];
-
-    for (const pratique of ['parapente', 'treuil']) {
-      try {
-        const payload = new URLSearchParams({
-          sud: '41', nord: '51.5', ouest: '-5', est: '9',
-          pratique: pratique === 'parapente' ? '1' : '8'
-        });
-        const raw = await this.spotAirPost('/spots/spots-get.php', payload, keys.spots);
-        if (!Array.isArray(raw)) continue;
-
-        for (const rawSpot of raw) {
-          const spot = this.asObject(rawSpot, 'site');
-          allSites.push({
-            id: this.numberProperty(spot, 'id') ?? 0,
-            nom: Object.values(this.readNames(spot['noms']))[0] || 'Site',
-            lat: this.numberProperty(spot, 'latitude'),
-            lon: this.numberProperty(spot, 'longitude'),
-            type: this.numberProperty(spot, 'type') ?? 0,
-            orientations: this.numberProperty(spot, 'orientations'),
-            defavo: this.numberProperty(spot, 'orientations_defavo'),
-            niveau: 'A/B/C',
-            pays: 'France'
-          });
-        }
-      } catch (error) {
-        this.cacheNotices.push(
-          `Erreur sync ${pratique} : ${this.errorMessage(error)}`
-        );
-      }
-    }
-
-    const uniqueSites = Array.from(new Map(allSites.map(s => [s.id, s])).values());
-    this.cacheNotices.push(
-      `${uniqueSites.length} sites récupérés. Exécutez: node scripts/fetch-spotair.mjs`
-    );
-    await this.spotAirCache.clear();
-  }
-
 }
 
 
@@ -3208,26 +2904,6 @@ interface SpotGroup {
 
 
 
-/** Une balise enrichie avec le relevé lu dans la réponse SpotAiR. */
-
-interface Beacon {
-
-  name: string;
-
-  lat: number;
-
-  lon: number;
-
-  active: boolean;
-
-  reading: BeaconReading;
-
-  km: number;
-
-}
-
-
-
 /** La météo sélectionnée pour l'affichage de l'état en direct. */
 
 interface CurrentConditions {
@@ -3240,9 +2916,9 @@ interface CurrentConditions {
 
   source: string;
 
-  /** Distance balise ↔ site en kilomètres ; null quand aucune balise n'est retenue. */
+  /** Distance station ↔ site en kilomètres ; null quand aucune station n'est retenue. */
 
-  beaconDistanceKm: number | null;
+  stationDistanceKm: number | null;
 
 }
 

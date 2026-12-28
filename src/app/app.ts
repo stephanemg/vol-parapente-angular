@@ -2224,7 +2224,7 @@ export class App implements OnInit, OnDestroy {
 
 
 
-    this.statusMessage.set('Chargement des sites, balises et prévisions…');
+    this.statusMessage.set('Chargement des sites, stations et prévisions…');
 
 
 
@@ -2944,7 +2944,7 @@ export class App implements OnInit, OnDestroy {
 
 
 
-  /** Couleur du relevé « en ce moment » selon la distance de la balise au site :
+  /** Couleur du relevé « en ce moment » selon la distance de la station météo au site :
 
     orange au-delà de 10 km, rouge au-delà de 20 km. */
 
@@ -2952,7 +2952,7 @@ export class App implements OnInit, OnDestroy {
 
   currentSourceClass(result: SiteResult): string {
 
-    const distance = result.beaconDistanceKm;
+    const distance = result.stationDistanceKm;
 
     if (distance === null) {
 
@@ -3312,11 +3312,6 @@ export class App implements OnInit, OnDestroy {
 
 
 
-  /** Synchronise les sites depuis SpotAiR. */
-  async syncSpotAir(): Promise<void> {
-    await this.volService.syncSitesFromSpotAir();
-    await this.refresh();
-  }
 }
 
 

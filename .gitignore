@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Cache public des balises OpenWindMap (regénéré par fetch-balises.mjs, pas de secret)
+/public/data/balises.json
