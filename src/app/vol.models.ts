@@ -130,7 +130,7 @@ export interface SiteResult {
   /** Nombre d'heures volables durant l'horizon sélectionné. */
   goodHours: number;
   days: DayForecast[];
-  /** Les heures passées du jour (depuis minuit), rapatriées des archives OpenWindMap : relevés réels uniquement, jamais d'interpolation. */
+  /** Les heures passées du jour (depuis minuit), rapatriées des archives OpenWindMap : relevés réels uniquement, jamais d'interpolation. Vide quand la balise retenue n'a pas fourni d'historique. */
   currentHour?: WindHour[];
 }
 

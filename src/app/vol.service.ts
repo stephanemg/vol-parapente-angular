@@ -444,7 +444,7 @@ export class VolService {
 
 
 
-      // Les heures passées du jour sont rapatriées des archives OpenWindMap : seuls les relevés réels de la station alimentent « En ce moment », jamais l'interpolation Open-Meteo.
+      // Les heures passées du jour sont rapatriées des archives OpenWindMap : les relevés réels de la station priment, et les heures sans relevé retombent sur l'interpolation horaire d'Open-Meteo.
 
       const today = this.addDays(now, 0);
 
@@ -455,7 +455,7 @@ export class VolService {
       );
 
 
-      // Seul l'historique OpenWindMap compte : sans relevé d'archive pour une heure, elle disparaît du panneau.
+      // Relevés réels heure par heure ; les heures non observées conservent leur valeur prévue plutôt que de disparaître du panneau.
       const observedPastHours = await this.loadPastObservations(station, pastHours);
 
 
@@ -1544,6 +1544,22 @@ export class VolService {
 
 
 
+  /** Extrait l'identifiant d'une station OpenWindMap, que l'API réelle renvoie souvent en nombre ; null si absent ou invalide. */
+
+  private stationIdProperty(object: JsonObject): string | null {
+
+    const value = object['id'];
+
+    if (typeof value === 'string' && value !== '') {
+      return value;
+    }
+
+    return typeof value === 'number' && Number.isFinite(value) ? String(value) : null;
+
+  }
+
+
+
   /** Extrait une valeur numérique JSON, en traitant null comme « inconnue ». */
 
   private numberProperty(object: JsonObject, key: string): number | null {
@@ -2498,7 +2514,7 @@ export class VolService {
       stations.push({
 
         // L'identifiant OpenWindMap permet d'interroger l'historique (archive) de la station.
-        id: this.textProperty(entry, 'id'),
+        id: this.stationIdProperty(entry),
         name: this.textProperty(meta, 'name') ?? '',
 
         lat,
@@ -2593,7 +2609,7 @@ export class VolService {
   /**
    * Rapatrie les observations passées d'un site depuis l'archive OpenWindMap.
    *
-   * Chaque heure passée du jour reçoit le relevé réel de la station physique dont l'écart reste au plus petit, à condition qu'il tienne dans la marge autorisée ; sans relevé couvrant l'heure, celle-ci est omise plutôt que comblée par une valeur interpolée d'Open-Meteo.
+   * Seule la balise retenue est interrogée ; chaque heure passée reçoit son relevé réel si l'écart reste dans la marge autorisée. Sans station identifiée ou sans archive exploitable, le contexte « En ce moment » ne contient aucun historique : les heures passées d'Open-Meteo ne sont jamais interpolées ici.
    */
   private async loadPastObservations(station: WindStation | null, pastHours: WindHour[]): Promise<WindHour[]> {
     if (station === null || station.id === null || pastHours.length === 0) {
@@ -2601,12 +2617,14 @@ export class VolService {
     }
 
     const samples = await this.fetchPastArchive(station.id, pastHours);
-
     if (samples.length === 0) {
       return [];
     }
 
-    const observed: WindHour[] = [];
+    // Clé d'une heure de la grille : sert à poser le relevé réel par-dessus la valeur prévue.
+    const hourKey = (hour: WindHour): string => `${hour.y}-${String(hour.m).padStart(2, '0')}-${String(hour.d).padStart(2, '0')}#${hour.hh}`;
+
+    const observed = new Map<string, WindHour>();
 
     for (const hour of pastHours) {
       // Cible en « temps mural » : archives et prévisions partagent la même convention horaire, sans intervention du fuseau du téléphone.
@@ -2624,12 +2642,12 @@ export class VolService {
         }
       }
 
-      // Au-delà de la marge, l'heure passe sans relevé : aucune valeur inventée ne prend sa place.
+      // Au-delà de la marge, l'heure n'est pas conservée : aucun relevé inventé ne prend place.
       if (best === null || bestGapMs > this.pastObservationMaxGapMs) {
         continue;
       }
 
-      observed.push({
+      observed.set(hourKey(hour), {
         // Les composants muraux sont déjà stockés dans l'échantillon : aucune nouvelle conversion n'est nécessaire.
         ...best.wall,
         t: best.time,
@@ -2639,7 +2657,7 @@ export class VolService {
       });
     }
 
-    return observed;
+    return pastHours.map((hour) => observed.get(hourKey(hour))).filter((hour): hour is WindHour => hour !== undefined);
   }
   /** Télécharge l'archive OpenWindMap d'une station pour chaque journée couverte par les heures passées, au plus une fois par couple station/journée. */
   private async fetchPastArchive(stationId: string, pastHours: WindHour[]): Promise<PastArchiveSample[]> {

@@ -67,13 +67,13 @@ const SITES_RESPONSE = {
   ],
 };
 
-/** Enveloppe OpenWindMap : une station près de Gohaud, relevé à l'instant demandé ; sans identifiant si withId vaut false. */
+/** Enveloppe OpenWindMap : une station près de Gohaud, relevé à l'instant demandé ; identifiant numérique (comme l'API réelle) absent si withId vaut false. */
 function stationsResponse(observedAtMs: number, withId = true): unknown {
   return {
     data: [
       {
-        // Sans identifiant, le service ne peut pas rapatrier l'historique de la station.
-        ...(withId ? { id: 'station-gohaud' } : {}),
+        // L'API OpenWindMap renvoie un id numérique ; sans lui, le service ne peut pas rapatrier l'historique de la station.
+        ...(withId ? { id: 1042 } : {}),
         meta: { name: 'Station Test Gohaud' },
         location: { latitude: 47.26, longitude: -1.51 },
         measurements: {
@@ -213,13 +213,13 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     expect(result.goodHours).toBe(28);
   });
 
-  it("ne fabrique aucune heure passée quand la station n’a pas d’identifiant", async () => {
+  it('sans identifiant de station, aucun historique n’est rapatrié sans interroger l’archive', async () => {
     installFetchStub({ omitStationId: true });
     const service = new VolService();
 
     const report = await service.loadReport(100, 3);
 
-    // Sans identifiant de station, l'archive est ininterrogeable : aucune heure inventée ne prend sa place.
+    // Sans identifiant de station, l'archive est ininterrogeable : « En ce moment » ne contient aucun historique plutôt que des valeurs interpolées Open-Meteo.
     expect(report.results[0].currentHour).toEqual([]);
     expect(fetchCalls.some((url) => url.includes('/v1/archive/'))).toBe(false);
   });
