@@ -1,0 +1,42 @@
+# Synchronisation manuelle des sites SpotAiR (France uniquement).
+# Déclenchable via workflow_dispatch depuis l'interface GitHub Actions.
+name: Sync SpotAiR France
+
+on:
+  workflow_dispatch: # Permet le déclenchement manuel
+
+permissions:
+  contents: write # Nécessaire pour committer les JSON mis à jour
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout du dépôt 📥
+        uses: actions/checkout@v4
+      
+      - name: Installation de Node.js ⚙️
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      
+      - name: Synchronisation des sites SpotAiR (France) 🔄
+        run: node scripts/fetch-spotair.mjs --france-only
+      
+      - name: Commit et push si modifications 📝
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data/sites-parapente.json public/data/sites-treuil.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Sync SpotAiR France: mise à jour automatique des sites ($(date +%Y-%m-%d))"
+            git push
+          else
+            echo "Aucune modification détectée."
+          fi
+      
+      - name: Résumé de la synchronisation ✅
+        run: |
+          echo "## Synchronisation terminée 🎉" >> $GITHUB_STEP_SUMMARY
+          node -e "const p = require('./public/data/sites-parapente.json'); const t = require('./public/data/sites-treuil.json'); console.log('**Parapente :**', p.count, 'sites | mis à jour le', new Date(p.updatedAt).toLocaleDateString('fr-FR')); console.log('**Treuil :**', t.count, 'sites | mis à jour le', new Date(t.updatedAt).toLocaleDateString('fr-FR'));" >> $GITHUB_STEP_SUMMARY
