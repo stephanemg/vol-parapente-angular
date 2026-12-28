@@ -138,6 +138,12 @@ export class VolService {
 
   private readonly openwindmapUrl = 'https://api.openwindmap.org/v1/live/all';
 
+  /** URL de l'API OpenWindMap pour interroger l'historique (archive) d'une station. */
+  private readonly openwindmapArchiveUrl = 'https://api.openwindmap.org/v1/archive';
+
+  /** Écart maximal entre une heure passée et le relevé d'archive le plus proche pour la rapatrier dans « En ce moment ». */
+  private readonly pastObservationMaxGapMs = 2 * 3_600_000;
+
 
 
   private readonly openMeteoUrl = 'https://api.open-meteo.com/v1/forecast';
@@ -281,6 +287,9 @@ export class VolService {
     // Un rapport ne réutilise jamais les notices d'un rapport précédent.
 
     this.cacheNotices = [];
+
+    // Les archives OpenWindMap sont rechargées à chaque rapport : le cache ne survit pas au suivant.
+    this.pastArchiveCache.clear();
 
 
 
@@ -435,7 +444,7 @@ export class VolService {
 
 
 
-      // Les heures du jour en cours, depuis minuit jusqu'à maintenant (pour l'historique).
+      // Les heures passées du jour sont rapatriées des archives OpenWindMap : seuls les relevés réels de la station alimentent « En ce moment », jamais l'interpolation Open-Meteo.
 
       const today = this.addDays(now, 0);
 
@@ -444,6 +453,10 @@ export class VolService {
         (hour) => this.sameDay(hour, today) && !this.isUpcomingHour(hour, now),
 
       );
+
+
+      // Seul l'historique OpenWindMap compte : sans relevé d'archive pour une heure, elle disparaît du panneau.
+      const observedPastHours = await this.loadPastObservations(station, pastHours);
 
 
 
@@ -471,7 +484,7 @@ export class VolService {
 
         days,
 
-        currentHour: pastHours,
+        currentHour: observedPastHours,
 
       });
 
@@ -2484,6 +2497,8 @@ export class VolService {
 
       stations.push({
 
+        // L'identifiant OpenWindMap permet d'interroger l'historique (archive) de la station.
+        id: this.textProperty(entry, 'id'),
         name: this.textProperty(meta, 'name') ?? '',
 
         lat,
@@ -2565,6 +2580,192 @@ export class VolService {
 
     return nearest;
 
+  }
+
+
+
+  /** Cache des archives OpenWindMap déjà téléchargées, par station et par journée calendaire. */
+  private readonly pastArchiveCache = new Map<string, Promise<PastArchiveSample[]>>();
+
+  /** Formateur Europe/Paris réutilisé pour ramener les heures UTC des archives en heures murales. */
+  private parisPartsFormatter: Intl.DateTimeFormat | null = null;
+
+  /**
+   * Rapatrie les observations passées d'un site depuis l'archive OpenWindMap.
+   *
+   * Chaque heure passée du jour reçoit le relevé réel de la station physique dont l'écart reste au plus petit, à condition qu'il tienne dans la marge autorisée ; sans relevé couvrant l'heure, celle-ci est omise plutôt que comblée par une valeur interpolée d'Open-Meteo.
+   */
+  private async loadPastObservations(station: WindStation | null, pastHours: WindHour[]): Promise<WindHour[]> {
+    if (station === null || station.id === null || pastHours.length === 0) {
+      return [];
+    }
+
+    const samples = await this.fetchPastArchive(station.id, pastHours);
+
+    if (samples.length === 0) {
+      return [];
+    }
+
+    const observed: WindHour[] = [];
+
+    for (const hour of pastHours) {
+      // Cible en « temps mural » : archives et prévisions partagent la même convention horaire, sans intervention du fuseau du téléphone.
+      const targetMs = Date.UTC(hour.y, hour.m - 1, hour.d, hour.hh, hour.min);
+
+      let best: PastArchiveSample | null = null;
+      let bestGapMs = Number.POSITIVE_INFINITY;
+
+      for (const sample of samples) {
+        const gapMs = Math.abs(sample.ms - targetMs);
+
+        if (gapMs < bestGapMs) {
+          bestGapMs = gapMs;
+          best = sample;
+        }
+      }
+
+      // Au-delà de la marge, l'heure passe sans relevé : aucune valeur inventée ne prend sa place.
+      if (best === null || bestGapMs > this.pastObservationMaxGapMs) {
+        continue;
+      }
+
+      observed.push({
+        // Les composants muraux sont déjà stockés dans l'échantillon : aucune nouvelle conversion n'est nécessaire.
+        ...best.wall,
+        t: best.time,
+        v: best.avgKmh,
+        dir: best.headingDeg,
+        gust: best.gustKmh,
+      });
+    }
+
+    return observed;
+  }
+  /** Télécharge l'archive OpenWindMap d'une station pour chaque journée couverte par les heures passées, au plus une fois par couple station/journée. */
+  private async fetchPastArchive(stationId: string, pastHours: WindHour[]): Promise<PastArchiveSample[]> {
+    // Les heures passées se répartissent sur des journées civiles : une requête d'archive par journée.
+    const dayKeys = new Set(
+      pastHours.map((hour) => `${hour.y}-${String(hour.m).padStart(2, '0')}-${String(hour.d).padStart(2, '0')}`),
+    );
+
+    const samples: PastArchiveSample[] = [];
+
+    for (const dateParam of [...dayKeys].sort()) {
+      const cacheKey = `${stationId}|${dateParam}`;
+      const cached = this.pastArchiveCache.get(cacheKey);
+
+      if (cached !== undefined) {
+        samples.push(...(await cached));
+        continue;
+      }
+
+      // Une journée en échec ne doit pas bloquer l'historique : ses heures restent simplement sans relevé.
+      const pending = this.requestArchiveDay(stationId, dateParam).catch(() => [] as PastArchiveSample[]);
+
+      this.pastArchiveCache.set(cacheKey, pending);
+      samples.push(...(await pending));
+    }
+
+    return samples;
+  }
+
+  /** Interroge l'archive OpenWindMap d'une station sur la journée civile demandée, fenêtre couvrant minuit Paris des deux côtés du changement d'heure. */
+  private async requestArchiveDay(stationId: string, dateParam: string): Promise<PastArchiveSample[]> {
+    // Minuit Paris en UTC : on repart de la veille à 18 h UTC, avant tout décalage européen (+1 h ou +2 h).
+    const [year, month, day] = dateParam.split('-').map(Number);
+
+    if (year === undefined || month === undefined || day === undefined) {
+      return [];
+    }
+
+    const startMs = Date.UTC(year, month - 1, day - 1, 18, 0, 0);
+    const parameters = new URLSearchParams({ start: new Date(startMs).toISOString(), stop: 'now' });
+
+    // Petite pause avant la requête : le service public n'aime pas les rafales de demandes.
+    await this.pause(150);
+
+    const text = await this.request(`${this.openwindmapArchiveUrl}/${encodeURIComponent(stationId)}?${parameters.toString()}`);
+
+    return this.parseArchiveSamples(JSON.parse(text) as JsonObject);
+  }
+
+  /** Déplie la réponse archive OpenWindMap (légende + lignes) en échantillons ramenés aux heures murales Europe/Paris. */
+  private parseArchiveSamples(body: JsonObject): PastArchiveSample[] {
+    const legend = Array.isArray(body['legend'])
+      ? body['legend'].filter((name): name is string => typeof name === 'string')
+      : [];
+
+    // Repères des colonnes : la légende fait foi, sinon l'ordre documenté (time, lat, lon, min, avg, max, heading).
+    const columnOf = (name: string, fallback: number): number => {
+      const index = legend.indexOf(name);
+
+      return index >= 0 ? index : fallback;
+    };
+
+    const timeIndex = columnOf('time', 0);
+    const avgIndex = columnOf('wind_speed_avg', 4);
+    const maxIndex = columnOf('wind_speed_max', 5);
+    const headingIndex = columnOf('wind_heading', 6);
+
+    const rows = Array.isArray(body['data']) ? body['data'] : [];
+    const samples: PastArchiveSample[] = [];
+
+    for (const row of rows) {
+      if (!Array.isArray(row)) {
+        continue;
+      }
+
+      const time = row[timeIndex];
+
+      if (typeof time !== 'string' || !Number.isFinite(Date.parse(time))) {
+        continue;
+      }
+
+      const avgKmh = this.numberInArray(row[avgIndex]);
+
+      if (avgKmh === null) {
+        continue;
+      }
+
+      // Les heures d'archive sont ramenées en Europe/Paris, le fuseau de référence de l'application.
+      const wall = this.parisWallClock(Date.parse(time));
+
+      samples.push({
+        ms: Date.UTC(wall.y, wall.m - 1, wall.d, wall.hh, wall.min),
+        wall,
+        time,
+        avgKmh,
+        gustKmh: this.numberInArray(row[maxIndex]),
+        headingDeg: this.numberInArray(row[headingIndex]),
+      });
+    }
+
+    return samples;
+  }
+
+  /** Convertit un instant UTC en composants d'heure murale Europe/Paris (même convention que les prévisions). */
+  private parisWallClock(utcMs: number): ParsedDateTime {
+    this.parisPartsFormatter ??= new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Paris',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+
+    const values = Object.fromEntries(
+      this.parisPartsFormatter.formatToParts(new Date(utcMs)).map((part) => [part.type, part.value] as const),
+    );
+
+    return {
+      y: Number(values['year']),
+      m: Number(values['month']),
+      d: Number(values['day']),
+      hh: Number(values['hour']),
+      min: Number(values['minute']),
+    };
   }
 
 
@@ -2925,6 +3126,22 @@ interface CurrentConditions {
 
 
 /** Date/heure reconnue dans un texte transmis par une API. */
+
+/** Un relevé horaire issu de l'archive OpenWindMap, ramené aux heures murales Europe/Paris. */
+interface PastArchiveSample {
+  /** Instant du relevé en millisecondes depuis epoch. */
+  ms: number;
+  /** Composants d'heure murale Europe/Paris du relevé, dans la même convention que les prévisions. */
+  wall: ParsedDateTime;
+  /** Texte d'heure d'origine, utile pour le diagnostic. */
+  time: string;
+  /** Vitesse moyenne du vent en km/h. */
+  avgKmh: number;
+  /** Rafale maximale en km/h ; null si absente de la réponse. */
+  gustKmh: number | null;
+  /** Direction météorologique en degrés ; null si absente de la réponse. */
+  headingDeg: number | null;
+}
 
 interface ParsedDateTime extends CalendarDate {
 

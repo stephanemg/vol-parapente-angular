@@ -80,6 +80,8 @@ export interface SpotForecast {
 
 /** Un relevé de vent récent fourni par une station physique (OpenWindMap, etc.). */
 export interface WindStation {
+  /** Identifiant de la station chez OpenWindMap ; null si absent, ce qui interdit de rapatrier son historique. */
+  id: string | null;
   name: string;
   lat: number;
   lon: number;
@@ -128,7 +130,7 @@ export interface SiteResult {
   /** Nombre d'heures volables durant l'horizon sélectionné. */
   goodHours: number;
   days: DayForecast[];
-  /** Les heures passées de la journée en cours, depuis minuit jusqu'à maintenant. */
+  /** Les heures passées du jour (depuis minuit), rapatriées des archives OpenWindMap : relevés réels uniquement, jamais d'interpolation. */
   currentHour?: WindHour[];
 }
 

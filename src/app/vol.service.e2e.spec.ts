@@ -7,7 +7,7 @@ import { VolService } from './vol.service';
  *
  * Les trois API publiques sont représentées par des réponses fixes calquées sur
  * ce que le service consomme réellement : SpotAiR (« data/sites-parapente.json »),
- * Open-Meteo (prévisions + courant) et OpenWindMap (« /v1/live/all », stations).
+ * Open-Meteo (prévisions + courant) et OpenWindMap (« /v1/live/all » pour les stations, « /v1/archive/ » pour l'historique).
  *
  * Les fixtures sont positionnées autour de Nantes (ville de référence par défaut) :
  * seul « Plage de Gohaud » doit survivre aux filtres, et son vent « en ce moment »
@@ -67,12 +67,13 @@ const SITES_RESPONSE = {
   ],
 };
 
-/** Enveloppe OpenWindMap : une station près de Gohaud, relevé à l'instant demandé. */
-function stationsResponse(observedAtMs: number): unknown {
+/** Enveloppe OpenWindMap : une station près de Gohaud, relevé à l'instant demandé ; sans identifiant si withId vaut false. */
+function stationsResponse(observedAtMs: number, withId = true): unknown {
   return {
     data: [
       {
-        id: 'station-gohaud',
+        // Sans identifiant, le service ne peut pas rapatrier l'historique de la station.
+        ...(withId ? { id: 'station-gohaud' } : {}),
         meta: { name: 'Station Test Gohaud' },
         location: { latitude: 47.26, longitude: -1.51 },
         measurements: {
@@ -84,6 +85,20 @@ function stationsResponse(observedAtMs: number): unknown {
       },
     ],
   };
+}
+
+/** Archive OpenWindMap : relevés horaires réels du 15 juillet 2026, publiés en UTC. */
+function archiveResponse(): { legend: string[]; data: Array<Array<string | number | null>> } {
+  const legend = ['time', 'lat', 'lon', 'wind_speed_min', 'wind_speed_avg', 'wind_speed_max', 'wind_heading'];
+  const data: Array<Array<string | number | null>> = [];
+
+  // Un relevé par heure murale de 0 h à 11 h : minuit Paris (15 juillet) tombe à 22 h UTC la veille (UTC+2 en été).
+  for (const hh of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+    const utc = new Date(Date.UTC(2026, 6, 14, 22 + hh)).toISOString();
+    data.push([utc, 47.26, -1.51, 12, 14, 18, 280]);
+  }
+
+  return { legend, data };
 }
 
 /** Objet imitant la réponse fetch (ok / status / text / json), sans dépendre de Response. */
@@ -100,7 +115,9 @@ function jsonResponse(body: unknown): Response {
 let fetchCalls: string[] = [];
 
 /** Installe le stub fetch routant les trois API ; options pour la station et Nominatim. */
-function installFetchStub(options: { observedAtMs?: number; nominatim?: unknown } = {}): void {
+function installFetchStub(
+  options: { observedAtMs?: number; nominatim?: unknown; omitStationId?: boolean } = {},
+): void {
   fetchCalls = [];
   vi.stubGlobal('fetch', (input: unknown) => {
     const url = String(input);
@@ -109,9 +126,15 @@ function installFetchStub(options: { observedAtMs?: number; nominatim?: unknown 
     if (url.endsWith('sites-parapente.json')) {
       return Promise.resolve(jsonResponse(SITES_RESPONSE));
     }
+    if (url.includes('api.openwindmap.org/v1/archive/')) {
+      // Historique de la station : c'est ici que « En ce moment » rapatrie ses observations passées.
+      return Promise.resolve(jsonResponse(archiveResponse()));
+    }
     if (url.includes('api.openwindmap.org')) {
       // Par défaut : relevé d'il y a une minute → frais (« en ce moment »).
-      return Promise.resolve(jsonResponse(stationsResponse(options.observedAtMs ?? Date.now() - 60_000)));
+      return Promise.resolve(
+        jsonResponse(stationsResponse(options.observedAtMs ?? Date.now() - 60_000, !options.omitStationId)),
+      );
     }
     if (url.includes('nominatim.openstreetmap.org')) {
       if (!options.nominatim) {
@@ -182,11 +205,23 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     // Grille tous les 3 h : aujourd'hui ne garde que ≥ 11:30, soit {12, 15, 18, 21}.
     expect(result.days[0].hours.map((hour) => hour.hh)).toEqual([12, 15, 18, 21]);
 
-    // Heures de minuit à maintenant (historique affiché) : {0, 3, 6, 9}.
+    // Heures passées rapatriées de l'archive OpenWindMap (14 km/h réels, pas la grille Open-Meteo à 15) : {0, 3, 6, 9}.
     expect(result.currentHour?.map((hour) => hour.hh)).toEqual([0, 3, 6, 9]);
+    expect(result.currentHour?.every((hour) => hour.v === 14 && hour.gust === 18)).toBe(true);
 
     // Heures volables : 4 aujourd'hui + 8 pour chacun des J+1 à J+3 = 28.
     expect(result.goodHours).toBe(28);
+  });
+
+  it("ne fabrique aucune heure passée quand la station n’a pas d’identifiant", async () => {
+    installFetchStub({ omitStationId: true });
+    const service = new VolService();
+
+    const report = await service.loadReport(100, 3);
+
+    // Sans identifiant de station, l'archive est ininterrogeable : aucune heure inventée ne prend sa place.
+    expect(report.results[0].currentHour).toEqual([]);
+    expect(fetchCalls.some((url) => url.includes('/v1/archive/'))).toBe(false);
   });
 
   it('retombe sur « aucune station météo » quand le relevé est trop ancien', async () => {

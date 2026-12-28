@@ -620,7 +620,7 @@ export class App implements OnInit, OnDestroy {
 
 
 
-      // Les heures passées de la journée, depuis minuit jusqu'à maintenant.
+      // Les heures passées de la journée (minuit → maintenant), rapatriées des archives OpenWindMap : relevés réels de la station physique.
 
 
 
@@ -672,7 +672,7 @@ export class App implements OnInit, OnDestroy {
 
 
 
-          isObs: false, // Ce sont des prévisions passées, pas l'observation en direct.
+          isObs: false, // Relevé passé archivé (OpenWindMap) ; le point « obs » reste la station en direct.
 
 
 
