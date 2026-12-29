@@ -1029,15 +1029,25 @@ export class VolService {
         // Transition vent : faible ↔ normal, ou normal ↔ fort.
         const fromLabel = this.getWindStateLabel(prev.state);
         const toLabel = this.getWindStateLabel(curr.state);
-        annotations.push(`transition ${fromLabel} → ${toLabel}`);
+        annotations.push(`transition de vent ${fromLabel} → ${toLabel}`);
       }
 
 
 
-      // Transition vers/depuis l'orientation limite.
-      if (prev.orientationLimited !== curr.orientationLimited) {
-        const target = curr.orientationLimited ? 'limite' : 'secteur';
-        annotations.push(`passage orientation ${target}`);
+      // Détecter les passages par l'orientation limite (retour dans la zone verte).
+      if (!prev.orientationLimited && curr.orientationLimited) {
+        // Entrée dans la zone limite.
+        const isLastHour = i === hourInfos.length - 1;
+        if (isLastHour) {
+          // Franchissement définitif : le vent reste dans la zone limite jusqu'à la fin.
+          annotations.push('franchissement de l\'orientation limite');
+        } else {
+          // Passage temporaire : vérifier si on revient dans la zone verte ensuite.
+          const returnsToGreen = hourInfos.slice(i + 1).some(h => !h.orientationLimited);
+          if (returnsToGreen) {
+            annotations.push('passage par orientation limite');
+          }
+        }
       }
     }
 
@@ -1052,11 +1062,19 @@ export class VolService {
 
 
 
-    if (hourInfos.some((info) => info.orientationLimited)) {
-      // Seulement si ce n'est pas déjà couvert par une transition.
-      const hasOrientationTransition = annotations.some((a) => a.includes('orientation'));
-      if (!hasOrientationTransition) {
-        annotations.push('orientation limite');
+    // Vérifier si toute la fenêtre est dans l'orientation limite (pas de franchissement, juste une zone limite).
+    const allHoursInLimit = hourInfos.every(info => info.orientationLimited);
+    if (allHoursInLimit) {
+      annotations.push('orientation limite');
+    } else {
+      // Vérifier si la fenêtre se termine dans l'orientation limite (franchissement).
+      const lastHour = hourInfos[hourInfos.length - 1];
+      if (lastHour && lastHour.orientationLimited) {
+        // La fenêtre se termine dans la zone limite → franchissement.
+        const hasFranchissement = annotations.some(a => a.includes('franchissement'));
+        if (!hasFranchissement) {
+          annotations.push('franchissement de l\'orientation limite');
+        }
       }
     }
 
