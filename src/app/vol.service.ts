@@ -146,7 +146,14 @@ export class VolService {
 
 
 
-  private readonly openMeteoUrl = 'https://api.open-meteo.com/v1/forecast';
+  /**
+   * Endpoint dédié Météo-France d'Open-Meteo : force les modèles ARPEGE + AROME (~2,5 km sur la France),
+   * contrairement à /v1/forecast qui laisse Open-Meteo choisir le modèle tout seul (« best match »).
+   */
+
+  private readonly meteoFranceUrl = 'https://api.open-meteo.com/v1/meteofrance';
+
+
 
   /** Recherche de villes Nominatim (OpenStreetMap) pour la ville de référence. */
 
@@ -2062,13 +2069,18 @@ export class VolService {
 
     });
 
+
+
+    // Endpoint Météo-France d'Open-Meteo : prévisions de vent issues d'AROME (haute résolution sur la France).
+
     const response = this.asObject(
 
-      JSON.parse(await this.request(`${this.openMeteoUrl}?${parameters.toString()}`)),
+      JSON.parse(await this.request(`${this.meteoFranceUrl}?${parameters.toString()}`)),
 
       'Open-Meteo',
 
     );
+
 
     const hourly = this.asObject(response['hourly'], 'prévision Open-Meteo');
 

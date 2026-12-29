@@ -74,7 +74,7 @@ et non autorisés.
 SpotAiR publie actuellement ses clés API dans son script de démarrage; comme
 dans la version HTML, l'application lit ces clés publiques à l'exécution et ne
 stocke aucun secret. Les prévisions proviennent de l'API gratuite
-Open-Meteo. L'accès aux deux services demande une connexion Internet et dépend
+Open-Meteo (endpoint Météo-France, modèles ARPEGE + AROME). L'accès aux deux services demande une connexion Internet et dépend
 de leurs règles CORS et disponibilités.
 
 Après le choix de l'hébergeur, adapter sa configuration et son contrôle d'accès

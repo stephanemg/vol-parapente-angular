@@ -187,6 +187,10 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     // Volable : 15 km/h suffisants, rafales cohérentes, direction dans le secteur O/ONO.
     expect(result.flyable).toBe(true);
     expect(result.reason).toBe('conditions OK');
+
+    // Prévisions de vent : endpoint Météo-France d'Open-Meteo (modèles ARPEGE + AROME), pas /v1/forecast.
+    expect(fetchCalls.some((url) => url.includes('/v1/meteofrance'))).toBe(true);
+    expect(fetchCalls.some((url) => url.includes('api.open-meteo.com/v1/forecast'))).toBe(false);
   });
 
   it('construit quatre jours de prévision avec les heures à venir comptées', async () => {
