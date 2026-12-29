@@ -394,9 +394,7 @@ export class App implements OnInit, OnDestroy {
 
    * Le formulaire applique les règles métier au modèle : le rayon doit rester
 
-
-
-   * entre 20 et 200 km et l'horizon de prévisions entre 1 et 3 jours.
+   * entre 20 et 300 km et l'horizon de prévisions entre 1 et 3 jours.
 
 
 
@@ -412,7 +410,7 @@ export class App implements OnInit, OnDestroy {
 
 
 
-    max(f.radiusKm, 200, { message: 'Rayon maximal : 200 km.' });
+    max(f.radiusKm, 300, { message: 'Rayon maximal : 300 km.' });
 
 
 
