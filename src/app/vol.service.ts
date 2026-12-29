@@ -991,7 +991,7 @@ export class VolService {
   }
 
 
-  /** Résume les avertissements d'une période (difficile, vent faible, orientation limite) et signale les transitions. */
+  /** Décrit l'état d'une fenêtre : windowsForDay la découpe déjà par zone d'orientation et force du vent. */
 
   getWindowAnnotations(hours: WindHour[], spot: Spot): string[] {
 
@@ -999,83 +999,25 @@ export class VolService {
 
 
 
-    // Analyser chaque heure pour détecter l'état et les transitions.
+    // Fenêtre homogène : une seule zone d'orientation (verte ou marge orange) et une seule force de vent.
+    if (hours.some((hour) => this.orientationStatus(hour.dir, spot) === 'limit')) {
 
-    type HourState = 'weak' | 'normal' | 'strong';
-
-    interface HourInfo {
-      state: HourState;
-      orientationLimited: boolean;
-    }
-
-
-
-    const hourInfos: HourInfo[] = hours.map((hour) => ({
-      state: this.getWindState(hour.v),
-      orientationLimited: this.orientationExceedsSector(hour.dir, spot),
-    }));
-
-
-
-    // Détecter les transitions de vent (faible → normal, normal → fort).
-
-    for (let i = 1; i < hourInfos.length; i++) {
-      const prev = hourInfos[i - 1];
-      const curr = hourInfos[i];
-
-
-
-      if (prev.state !== curr.state) {
-        // Transition vent : faible ↔ normal, ou normal ↔ fort.
-        const fromLabel = this.getWindStateLabel(prev.state);
-        const toLabel = this.getWindStateLabel(curr.state);
-        annotations.push(`transition de vent ${fromLabel} → ${toLabel}`);
-      }
-
-
-
-      // Détecter les passages par l'orientation limite (retour dans la zone verte).
-      if (!prev.orientationLimited && curr.orientationLimited) {
-        // Entrée dans la zone limite.
-        const isLastHour = i === hourInfos.length - 1;
-        if (isLastHour) {
-          // Franchissement définitif : le vent reste dans la zone limite jusqu'à la fin.
-          annotations.push('franchissement de l\'orientation limite');
-        } else {
-          // Passage temporaire : vérifier si on revient dans la zone verte ensuite.
-          const returnsToGreen = hourInfos.slice(i + 1).some(h => !h.orientationLimited);
-          if (returnsToGreen) {
-            annotations.push('passage par orientation limite');
-          }
-        }
-      }
-    }
-
-
-
-    // Ajouter les avertissements d'état global si présents.
-    if (hourInfos.some((info) => info.state === 'strong')) {
-      annotations.push('conditions difficiles');
-    } else if (hourInfos.some((info) => info.state === 'weak')) {
-      annotations.push('vent faible');
-    }
-
-
-
-    // Vérifier si toute la fenêtre est dans l'orientation limite (pas de franchissement, juste une zone limite).
-    const allHoursInLimit = hourInfos.every(info => info.orientationLimited);
-    if (allHoursInLimit) {
       annotations.push('orientation limite');
-    } else {
-      // Vérifier si la fenêtre se termine dans l'orientation limite (franchissement).
-      const lastHour = hourInfos[hourInfos.length - 1];
-      if (lastHour && lastHour.orientationLimited) {
-        // La fenêtre se termine dans la zone limite → franchissement.
-        const hasFranchissement = annotations.some(a => a.includes('franchissement'));
-        if (!hasFranchissement) {
-          annotations.push('franchissement de l\'orientation limite');
-        }
-      }
+
+    }
+
+
+
+    const states = hours.map((hour) => this.getWindState(hour.v));
+
+    if (states.includes('strong')) {
+
+      annotations.push('conditions difficiles');
+
+    } else if (states.includes('weak')) {
+
+      annotations.push('vent faible');
+
     }
 
 
@@ -1097,22 +1039,6 @@ export class VolService {
       return 'normal';
     }
   }
-
-
-
-  /** Libellé lisible pour un état de vent. */
-
-  private getWindStateLabel(state: 'weak' | 'normal' | 'strong'): string {
-    switch (state) {
-      case 'weak':
-        return 'faible';
-      case 'normal':
-        return 'correct';
-      case 'strong':
-        return 'fort';
-    }
-  }
-
 
 
 
@@ -1464,7 +1390,18 @@ export class VolService {
 
 
 
-      if (run.length > 0 && !isConsecutive) {
+      // Coupe aussi au changement de zone d'orientation (verte ↔ marge orange)
+      // ou de force du vent : chaque fenêtre reste homogène et lisible.
+
+      const sameSegment =
+
+        previous !== undefined &&
+
+        this.segmentKey(hour, spot) === this.segmentKey(previous, spot);
+
+
+
+      if (run.length > 0 && (!isConsecutive || !sameSegment)) {
 
         saveRun();
 
@@ -1479,6 +1416,18 @@ export class VolService {
     saveRun();
 
     return windows;
+
+  }
+
+
+
+  /** Clé d'homogénéité d'une heure : zone d'orientation (verte ou marge) et force du vent. */
+
+  private segmentKey(hour: WindHour, spot: Spot): string {
+
+    const orientation = this.orientationStatus(hour.dir, spot);
+
+    return `${orientation}|${this.getWindState(hour.v)}`;
 
   }
 

@@ -256,6 +256,29 @@ describe('VolService — secteurs d’orientation de vent', () => {
     expect(service.getWindowAnnotations(idealWindows[0], spot)).toHaveLength(0);
   });
 
+  it('découpe les fenêtres aux changements de zone d’orientation et de force du vent', () => {
+    const spot = makeSpot('Test', { override: { label: 'N/NE', angles: [0, 45] } });
+    const hour = (hh: number, dir: number, v: number): WindHour => ({
+      y: 2026,
+      m: 12,
+      d: 4,
+      hh,
+      min: 0,
+      t: `2026-12-04T${String(hh).padStart(2, '0')}:00`,
+      v,
+      dir,
+      gust: v + 5,
+    });
+
+    // 10 h : secteur idéal, vent correct ; 11 h : même zone mais vent faible ; 12 h : marge orange.
+    const windows = service.windowsForDay([hour(10, 30, 20), hour(11, 30, 12), hour(12, 50, 20)], spot);
+
+    expect(windows.map((segment) => segment.map((item) => item.hh))).toEqual([[10], [11], [12]]);
+    expect(service.getWindowAnnotations(windows[0], spot)).toHaveLength(0);
+    expect(service.getWindowAnnotations(windows[1], spot)).toEqual(['vent faible']);
+    expect(service.getWindowAnnotations(windows[2], spot)).toEqual(['orientation limite']);
+  });
+
   it("accepte les créneaux d'une heure", () => {
     const spot = makeSpot('Test', { override: { label: 'N/NE', angles: [0, 45] } });
     // Heures volables isolées (vent entre seuils et orientation correcte).
