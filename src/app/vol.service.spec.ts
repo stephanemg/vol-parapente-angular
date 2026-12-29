@@ -136,11 +136,11 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('Puy de Niermont : O/OSO (247.5° à 270°)', () => {
+  it('Puy de Niermont : SO/O (225° à 270°)', () => {
     expectSector(
       'Puy de Niermont',
-      makeSpot('Puy de Niermont', { override: { label: 'O/OSO', angles: [247.5, 270] } }),
-      247.5,
+      makeSpot('Puy de Niermont', { override: { label: 'SO/O', angles: [225, 270] } }),
+      225,
       270,
     );
   });

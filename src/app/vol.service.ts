@@ -190,7 +190,7 @@ export class VolService {
 
     penestin: { label: 'SO/O', angles: [225, 270] },
 
-    'puy de niermont': { label: 'O/OSO', angles: [247.5, 270] },
+    'puy de niermont': { label: 'SO/O', angles: [225, 270] },
 
     // Sites de la liste fournie par l'utilisateur (Normandie) : SpotAiR diffère de cette référence.
 
