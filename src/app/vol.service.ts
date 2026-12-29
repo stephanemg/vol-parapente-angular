@@ -991,36 +991,110 @@ export class VolService {
   }
 
 
-
-  /** Résume les avertissements d'une période (difficile, vent faible, orientation limite). */
+  /** Résume les avertissements d'une période (difficile, vent faible, orientation limite) et signale les transitions. */
 
   getWindowAnnotations(hours: WindHour[], spot: Spot): string[] {
 
     const annotations: string[] = [];
 
-    if (hours.some((hour) => hour.v >= this.windDifficult)) {
 
+
+    // Analyser chaque heure pour détecter l'état et les transitions.
+
+    type HourState = 'weak' | 'normal' | 'strong';
+
+    interface HourInfo {
+      state: HourState;
+      orientationLimited: boolean;
+    }
+
+
+
+    const hourInfos: HourInfo[] = hours.map((hour) => ({
+      state: this.getWindState(hour.v),
+      orientationLimited: this.orientationExceedsSector(hour.dir, spot),
+    }));
+
+
+
+    // Détecter les transitions de vent (faible → normal, normal → fort).
+
+    for (let i = 1; i < hourInfos.length; i++) {
+      const prev = hourInfos[i - 1];
+      const curr = hourInfos[i];
+
+
+
+      if (prev.state !== curr.state) {
+        // Transition vent : faible ↔ normal, ou normal ↔ fort.
+        const fromLabel = this.getWindStateLabel(prev.state);
+        const toLabel = this.getWindStateLabel(curr.state);
+        annotations.push(`transition ${fromLabel} → ${toLabel}`);
+      }
+
+
+
+      // Transition vers/depuis l'orientation limite.
+      if (prev.orientationLimited !== curr.orientationLimited) {
+        const target = curr.orientationLimited ? 'limite' : 'secteur';
+        annotations.push(`passage orientation ${target}`);
+      }
+    }
+
+
+
+    // Ajouter les avertissements d'état global si présents.
+    if (hourInfos.some((info) => info.state === 'strong')) {
       annotations.push('conditions difficiles');
-
-    }
-
-    // Une fenêtre ne contient que des heures volables : le minimum de vent est déjà garanti.
-
-    if (hours.some((hour) => hour.v < this.windWeakThreshold)) {
-
+    } else if (hourInfos.some((info) => info.state === 'weak')) {
       annotations.push('vent faible');
-
     }
 
-    if (hours.some((hour) => this.orientationExceedsSector(hour.dir, spot))) {
 
-      annotations.push('orientation limite');
 
+    if (hourInfos.some((info) => info.orientationLimited)) {
+      // Seulement si ce n'est pas déjà couvert par une transition.
+      const hasOrientationTransition = annotations.some((a) => a.includes('orientation'));
+      if (!hasOrientationTransition) {
+        annotations.push('orientation limite');
+      }
     }
 
-    return annotations;
+
+
+    return [...new Set(annotations)];
 
   }
+
+
+
+  /** Retourne l'état du vent : faible, normal ou fort. */
+
+  private getWindState(speed: number): 'weak' | 'normal' | 'strong' {
+    if (speed < this.windWeakThreshold) {
+      return 'weak';
+    } else if (speed >= this.windDifficult) {
+      return 'strong';
+    } else {
+      return 'normal';
+    }
+  }
+
+
+
+  /** Libellé lisible pour un état de vent. */
+
+  private getWindStateLabel(state: 'weak' | 'normal' | 'strong'): string {
+    switch (state) {
+      case 'weak':
+        return 'faible';
+      case 'normal':
+        return 'correct';
+      case 'strong':
+        return 'fort';
+    }
+  }
+
 
 
 
