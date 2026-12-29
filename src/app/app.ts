@@ -49,6 +49,10 @@ import { VolService } from './vol.service';
 
 
 
+import { AutoRefreshService } from './auto-refresh.service';
+
+
+
 
 
 
@@ -330,6 +334,18 @@ export class App implements OnInit, OnDestroy {
 
 
   private readonly volService = inject(VolService);
+
+
+
+  /** Garde les données fraîches tant que le site est ouvert (rafraîchissement auto). */
+
+  private readonly autoRefreshService = inject(AutoRefreshService);
+
+
+
+  /** Vrai pendant une actualisation automatique silencieuse, sans voile bloquant. */
+
+  private silentRefreshing = false;
 
 
 
@@ -1544,6 +1560,78 @@ export class App implements OnInit, OnDestroy {
 
 
 
+  /**
+
+   * Resynchronise le graphe ouvert avec un rapport fraîchement rechargé, pour
+
+   * qu'il ne continue pas d'afficher des données périmées (par exemple une
+
+   * prévision « d'hier à 21 h » affichée après minuit).
+
+   */
+
+  private syncOpenChartWith(report: FlightReport): void {
+
+
+
+    const current = this.chartResult();
+
+
+
+    // Aucun graphe ouvert : rien à resynchroniser.
+
+    if (current === null) {
+
+      return;
+
+    }
+
+
+
+    // Le rapport est rechargé de zéro : on retrouve le site par son nom.
+
+    const updated = report.results.find(
+
+      (candidate) => candidate.spot.nom === current.spot.nom,
+
+    );
+
+
+
+    if (updated === undefined) {
+
+      // Site absent du nouveau rapport : on ferme le graphe plutôt que d'afficher
+
+      // des données orphelines.
+
+      this.closeChart();
+
+      return;
+
+    }
+
+
+
+    this.chartResult.set(updated);
+
+
+
+    // Si l'horizon de prévisions a changé, on garde le jour sélectionné dans les bornes.
+
+    const dayIndex = this.chartDayIndex();
+
+    if (dayIndex !== null && dayIndex > updated.days.length - 1) {
+
+      this.chartDayIndex.set(Math.max(0, updated.days.length - 1));
+
+    }
+
+
+
+  }
+
+
+
   /** Ouvre le panneau du graphe horaire pour un site et un jour donnés. */
 
 
@@ -2080,6 +2168,20 @@ export class App implements OnInit, OnDestroy {
 
 
 
+    // Actualisation silencieuse tant que le site est ouvert : au moins toutes les
+    // heures, et immédiatement si le jour calendaire a changé depuis la dernière
+    // lecture réussie (voir AutoRefreshService).
+
+    this.autoRefreshService.setCallback(() => {
+
+      void this.refresh(true);
+
+    });
+
+
+
+
+
     void this.refresh();
 
 
@@ -2097,6 +2199,14 @@ export class App implements OnInit, OnDestroy {
 
 
   ngOnDestroy(): void {
+
+
+
+    // Stoppe la surveillance de fraîcheur : plus d'actualisation automatique.
+
+    this.autoRefreshService.clearCallback();
+
+
 
 
 
@@ -2160,7 +2270,17 @@ export class App implements OnInit, OnDestroy {
 
 
 
-   * Recharge le rapport lorsque la personne appuie sur « Actualiser ».
+   * Recharge le rapport lorsque la personne appuie sur « Actualiser », ou que
+
+   * l'actualisation automatique (AutoRefreshService) le déclenche silencieusement.
+
+
+
+   * @param silent true pour une actualisation sans voile bloquant : les données
+
+   *               précédentes restent affichées et la saisie de ville n'est pas
+
+   *               re-résolue. Les erreurs restent présentées dans la page.
 
 
 
@@ -2172,7 +2292,33 @@ export class App implements OnInit, OnDestroy {
 
 
 
-  async refresh(): Promise<void> {
+  async refresh(silent = false): Promise<void> {
+
+
+
+    // Un chargement est déjà en cours (manuel ou automatique) : on ignore ce
+
+    // déclenchement pour ne pas lancer de requêtes en doublon.
+
+    if (this.isLoading() || this.silentRefreshing) {
+
+      return;
+
+    }
+
+
+
+    // En actualisation silencieuse, une saisie invalide suspend le cycle sans
+
+    // révéler d'erreur de validation à l'utilisateur.
+
+    if (silent && this.searchForm().invalid()) {
+
+      return;
+
+    }
+
+
 
 
 
@@ -2216,7 +2362,19 @@ export class App implements OnInit, OnDestroy {
 
 
 
-    this.isLoading.set(true);
+    // En mode silencieux, aucun voile bloquant : les données précédentes restent
+
+    // affichées jusqu'à l'arrivée des nouvelles.
+
+    if (!silent) {
+
+      this.isLoading.set(true);
+
+    } else {
+
+      this.silentRefreshing = true;
+
+    }
 
 
 
@@ -2224,7 +2382,15 @@ export class App implements OnInit, OnDestroy {
 
 
 
-    this.statusMessage.set('Chargement des sites, stations et prévisions…');
+    if (!silent) {
+
+      this.statusMessage.set('Chargement des sites, stations et prévisions…');
+
+    } else {
+
+      this.statusMessage.set('Actualisation automatique en cours…');
+
+    }
 
 
 
@@ -2261,6 +2427,20 @@ export class App implements OnInit, OnDestroy {
 
 
       this.report.set(report);
+
+
+
+      // Données fraîches : on relance le compte à rebours de l'actualisation
+
+      // automatique et on resynchronise le graphe ouvert, s'il y en a un.
+
+      this.errorMessage.set('');
+
+      this.autoRefreshService.markUpdated();
+
+      this.syncOpenChartWith(report);
+
+
 
 
 
@@ -2320,7 +2500,13 @@ export class App implements OnInit, OnDestroy {
 
 
 
-      this.statusMessage.set('Échec du chargement');
+      this.statusMessage.set(
+
+        silent ? "Échec de l'actualisation automatique : données précédentes conservées" : 'Échec du chargement',
+
+      );
+
+
 
 
 
@@ -2328,7 +2514,15 @@ export class App implements OnInit, OnDestroy {
 
 
 
-      this.isLoading.set(false);
+      if (!silent) {
+
+        this.isLoading.set(false);
+
+      }
+
+      this.silentRefreshing = false;
+
+
 
 
 

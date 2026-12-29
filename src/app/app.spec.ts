@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { App } from './app';
+import { AutoRefreshService } from './auto-refresh.service';
 import { FlightReport, SiteResult } from './vol.models';
 import { CookieService } from './cookie.service';
 import { VolService } from './vol.service';
@@ -439,6 +440,104 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('.chart-panel')).toBeNull();
+  });
+
+  it('resynchronise le graphe ouvert quand les prévisions sont rechargées', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    // La chaîne async de refresh() se termine sur des microtâches : un tick macrotâche fige le DOM.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    // On ouvre le panneau du graphe pour le site de test.
+    (compiled.querySelector('.chart-link') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const app = fixture.componentInstance;
+    expect(app.chartResult()?.speed).toBe(12);
+
+    // Actualisation silencieuse : le même site revient avec des vitesses mises à jour.
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [{ ...makeChartSite(), speed: 34 }],
+    });
+    await app.refresh(true);
+
+    // Le graphe affiche désormais les nouvelles données au lieu de valeurs périmées.
+    expect(app.chartResult()?.speed).toBe(34);
+    fixture.destroy();
+  });
+
+  it('garde le contenu affiché pendant une actualisation silencieuse sans voile bloquant', async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+    let resolveSilent!: (report: FlightReport) => void;
+    // L'actualisation silencieuse reste volontairement en attente.
+    fakeVolService.loadReport.mockReturnValueOnce(
+      new Promise<FlightReport>((resolve) => {
+        resolveSilent = resolve;
+      }),
+    );
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const app = fixture.componentInstance;
+    expect(app.report()?.results).toHaveLength(1);
+    // On efface la fraîcheur pour vérifier qu'une lecture réussie la repose ensuite.
+    TestBed.inject(AutoRefreshService).lastUpdateAt.set(null);
+
+    void app.refresh(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    // Aucune donnée précédente n'est effacée et aucun voile de chargement n'apparaît.
+    expect(TestBed.inject(VolService).loadReport).toHaveBeenCalledTimes(2);
+    expect(app.isLoading()).toBe(false);
+    expect(app.report()?.results).toHaveLength(1);
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('main')?.classList.contains('is-loading')).toBe(false);
+
+    resolveSilent({ ...fakeReport, isEmpty: false, results: [makeChartSite()] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Les nouvelles données sont en place et le site est marqué comme fraîchement informé.
+    expect(app.report()).not.toBeNull();
+    expect(TestBed.inject(AutoRefreshService).lastUpdateAt()).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it("conserve les données précédentes quand l'actualisation silencieuse échoue", async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+    // Puis le réseau tombe pendant l'actualisation automatique.
+    fakeVolService.loadReport.mockRejectedValueOnce(new Error('réseau'));
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const app = fixture.componentInstance;
+
+    await app.refresh(true);
+
+    // Les anciennes données restent affichées et le message le précise.
+    expect(app.report()?.results).toHaveLength(1);
+    expect(app.statusMessage()).toContain('données précédentes conservées');
+    expect(app.isLoading()).toBe(false);
+    fixture.destroy();
   });
 
   it('affiche une observation unique dans le contexte « En ce moment »', async () => {
