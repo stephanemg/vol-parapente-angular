@@ -630,6 +630,34 @@ describe('App', () => {
     expect(app.chartScale()).toBeGreaterThan(0);
   });
 
+  it("détaille dans l'info-bulle l'intervalle couvert par chaque colonne", async () => {
+    fakeVolService.loadReport.mockResolvedValueOnce({
+      ...fakeReport,
+      isEmpty: false,
+      results: [makeChartSite()],
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    // On ouvre directement le graphe pour aujourd'hui (3 heures dans makeChartSite).
+    const app = fixture.componentInstance;
+    const result = app.report()?.results[0];
+    if (result !== undefined) {
+      app.openChart(result, 0);
+    }
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const titles = [...compiled.querySelectorAll<HTMLElement>('.chart-col')].map((col) => col.title);
+    // makeChartSite() a des heures à 9h, 10h et 11h : chaque info-bulle cite l'intervalle
+    // complet de la colonne, pour ne pas lire « 11h » comme la fin du créneau.
+    expect(titles[0]).toContain('9h → 10h');
+    expect(titles[1]).toContain('10h → 11h');
+    expect(titles[2]).toContain('11h → 12h');
+  });
   it('trace une ligne de repère à 15 km/h sur le graphe des forces', async () => {
     fakeVolService.loadReport.mockResolvedValueOnce({
       ...fakeReport,

@@ -345,3 +345,72 @@ describe('VolService — lever et coucher du soleil', () => {
     ]);
   });
 });
+
+describe('VolService — règle parapente de la nuit', () => {
+  const service = new VolService();
+
+  const winterDay = { date: { y: 2026, m: 12, d: 4 }, sunrise: '2026-12-04T08:33', sunset: '2026-12-04T17:25' };
+  const summerDay = { date: { y: 2026, m: 7, d: 15 }, sunrise: '2026-07-15T06:32', sunset: '2026-07-15T21:39' };
+
+  it('en hiver : volable dès 08h00 et jusqu’à 18h00 (lever 08:33, coucher 17:25)', () => {
+    expect(service.nightLimitsFor([winterDay], winterDay.date)).toEqual({
+      morningStart: 8,
+      eveningStart: 18,
+    });
+  });
+
+  it('en été : volable dès 06h00 et jusqu’à 22h00 (lever 06:32, coucher 21:39)', () => {
+    expect(service.nightLimitsFor([summerDay], summerDay.date)).toEqual({
+      morningStart: 6,
+      // Marge du soir 22:09 : l'arrondi vers 23:00 pèserait 51 min (> 30) → on reste à 22:00.
+      eveningStart: 22,
+    });
+  });
+
+  it('arrondit la marge matinale à l’heure la plus proche : marge 08:29 → volable dès 08h00, marge 08:31 → volable dès 09h00', () => {
+    // Lever 08:59 → marge 08:29 : l'arrondi vers 09:00 pèserait 31 min (> 30) → on démarre à 08:00.
+    const early = { date: { y: 2027, m: 3, d: 1 }, sunrise: '2027-03-01T08:59', sunset: '2027-03-01T17:31' };
+    expect(service.nightLimitsFor([early], early.date)!.morningStart).toBe(8);
+
+    // Lever 09:01 → marge 08:31 : l'arrondi vers 09:00 ne pèse que 29 min (≤ 30) → on démarre à 09:00.
+    const late = { date: { y: 2027, m: 3, d: 2 }, sunrise: '2027-03-02T09:01', sunset: '2027-03-02T17:31' };
+    expect(service.nightLimitsFor([late], late.date)!.morningStart).toBe(9);
+  });
+
+  it('arrondit la marge du soir à l’heure la plus proche : marge 18:01 → non volable dès 18h00, marge 18:30 → volable jusquà 19h00', () => {
+    // Dim. 3 janv. 2027 : lever 08:54 / coucher 17:31 → marges 08:24 et 18:01 ; l'arrondi du soir
+    // vers 19:00 pèserait 59 min (> 30) → non volable dès 18:00, et la première barre reste 08:00.
+    const sunday = { date: { y: 2027, m: 1, d: 3 }, sunrise: '2027-01-03T08:54', sunset: '2027-01-03T17:31' };
+    expect(service.nightLimitsFor([sunday], sunday.date)).toEqual({ morningStart: 8, eveningStart: 18 });
+
+    // Coucher 18:00 → marge 18:30 pile (arrondi de 30 min, accepté) → volable jusquà 19:00.
+    const exact = { date: { y: 2027, m: 6, d: 1 }, sunrise: '2027-06-01T06:00', sunset: '2027-06-01T18:00' };
+    expect(service.nightLimitsFor([exact], exact.date)!.eveningStart).toBe(19);
+
+    // Coucher 17:59 → marge 18:29 (arrondi de 31 min > 30) → non volable dès 18:00.
+    const before = { date: { y: 2027, m: 6, d: 2 }, sunrise: '2027-06-02T06:00', sunset: '2027-06-02T17:59' };
+    expect(service.nightLimitsFor([before], before.date)!.eveningStart).toBe(18);
+  });
+
+  it('borne exacte sur l’heure pleine : lever 08:30 → volable dès 08h00, coucher 17:30 → non volable dès 18h00', () => {
+    const day = { date: { y: 2026, m: 10, d: 10 }, sunrise: '2026-10-10T08:30', sunset: '2026-10-10T17:30' };
+
+    expect(service.nightLimitsFor([day], day.date)).toEqual({ morningStart: 8, eveningStart: 18 });
+  });
+
+  it('laisse la journée entière volable si le jour est absent ou si lever/coucher sont illisibles', () => {
+    expect(service.nightLimitsFor([], winterDay.date)).toBeNull();
+
+    const nullSun = { date: winterDay.date, sunrise: null, sunset: null };
+    expect(service.nightLimitsFor([nullSun], nullSun.date)).toBeNull();
+
+    const badSun = { date: winterDay.date, sunrise: 'inconnu', sunset: 'inconnu' };
+    expect(service.nightLimitsFor([badSun], badSun.date)).toBeNull();
+  });
+
+  it('ne filtre aucune heure aux pôles (lever 00:15, coucher 23:45)', () => {
+    const polar = { date: { y: 2026, m: 6, d: 21 }, sunrise: '2026-06-21T00:15', sunset: '2026-06-21T23:45' };
+
+    expect(service.nightLimitsFor([polar], polar.date)).toEqual({ morningStart: 0, eveningStart: 24 });
+  });
+});

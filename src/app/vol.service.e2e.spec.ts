@@ -116,7 +116,12 @@ let fetchCalls: string[] = [];
 
 /** Installe le stub fetch routant les trois API ; options pour la station et Nominatim. */
 function installFetchStub(
-  options: { observedAtMs?: number; nominatim?: unknown; omitStationId?: boolean } = {},
+  options: {
+    observedAtMs?: number;
+    nominatim?: unknown;
+    omitStationId?: boolean;
+    openMeteo?: unknown;
+  } = {},
 ): void {
   fetchCalls = [];
   vi.stubGlobal('fetch', (input: unknown) => {
@@ -143,7 +148,7 @@ function installFetchStub(
       return Promise.resolve(jsonResponse(options.nominatim));
     }
     if (url.includes('api.open-meteo.com')) {
-      return Promise.resolve(jsonResponse(OPEN_METEO_RESPONSE));
+      return Promise.resolve(jsonResponse(options.openMeteo ?? OPEN_METEO_RESPONSE));
     }
     throw new Error(`URL inattendue dans le test E2E : ${url}`);
   });
@@ -206,15 +211,15 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     // Aujourd'hui puis J+1 à J+3.
     expect(result.days.length).toBe(4);
 
-    // Grille tous les 3 h : aujourd'hui ne garde que ≥ 11:30, soit {12, 15, 18, 21}.
+    // Grille tous les 3 h : aujourd'hui ne garde que ≥ 11:30, soit {12, 15, 18, 21} — aucune n'est une heure de nuit.
     expect(result.days[0].hours.map((hour) => hour.hh)).toEqual([12, 15, 18, 21]);
 
-    // Heures passées rapatriées de l'archive OpenWindMap (14 km/h réels, pas la grille Open-Meteo à 15) : {0, 3, 6, 9}.
-    expect(result.currentHour?.map((hour) => hour.hh)).toEqual([0, 3, 6, 9]);
+    // Heures passées rapatriées de l'archive OpenWindMap (14 km/h réels, pas la grille Open-Meteo à 15) : {6, 9} — 00:00 et 03:00 sont des heures de nuit, écartées (lever 06:32 → marge 06:02 arrondie à 06:00).
+    expect(result.currentHour?.map((hour) => hour.hh)).toEqual([6, 9]);
     expect(result.currentHour?.every((hour) => hour.v === 14 && hour.gust === 18)).toBe(true);
 
-    // Heures volables : 4 aujourd'hui + 8 pour chacun des J+1 à J+3 = 28.
-    expect(result.goodHours).toBe(28);
+    // Heures volables : 4 aujourd'hui + 6 pour chacun des J+1 à J+3 (00:00 et 03:00 non volables) = 22.
+    expect(result.goodHours).toBe(22);
   });
 
   it('sans identifiant de station, aucun historique n’est rapatrié sans interroger l’archive', async () => {
@@ -240,6 +245,28 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     expect(result.speed).toBeNull();
     expect(result.gust).toBeNull();
     expect(result.stationDistanceKm).toBeNull();
+  });
+
+  it('marque « en ce moment » et les heures de nuit non volables (règle parapente : 30 min avant le lever / 30 min après le coucher)', async () => {
+    // Heure de référence 05:00 (+ 30 min → 05:30) : encore nuit, lever 06:32 → marge 06:02 arrondie à 06:00.
+    const openMeteo = {
+      ...OPEN_METEO_RESPONSE,
+      current: { ...OPEN_METEO_RESPONSE.current, time: '2026-07-15T05:00' },
+    };
+    installFetchStub({ openMeteo });
+
+    const service = new VolService();
+    const report = await service.loadReport(100, 3);
+    const result = report.results[0];
+
+    expect(result.flyable).toBe(false);
+    expect(result.reason).toBe('nuit (lever 06h32, coucher 21h39)');
+
+    // Prévisions du jour : 05:30 reste nuit ; 06:00 est volable (marge 06:02 arrondie à 06:00), le reste de la journée est conservé.
+    expect(result.days[0].hours.map((hour) => hour.hh)).toEqual([6, 9, 12, 15, 18, 21]);
+
+    // Les heures passées de nuit (00:00, 03:00) sont écartées du graphique.
+    expect(result.currentHour).toEqual([]);
   });
 });
 

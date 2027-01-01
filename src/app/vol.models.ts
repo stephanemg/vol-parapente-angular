@@ -56,6 +56,8 @@ export interface WindHour {
   v: number;
   dir: number | null;
   gust: number | null;
+  /** True when this time falls within the non-flyable night hours (paragliding rule: 30 minutes before sunrise and 30 minutes after sunset). */
+  night?: boolean;
 }
 
 /** Le lever et le coucher du soleil (heure locale Europe/Paris) d'un jour de prévision. */
@@ -65,6 +67,14 @@ export interface DaySunTimes {
   /** Datetime ISO locale, par exemple « 2026-12-07T08:33 » ; null si indisponible. */
   sunrise: string | null;
   sunset: string | null;
+}
+
+/** Bornes horaires non volables d'une journée, selon la règle parapente « 30 minutes avant le lever du soleil et 30 minutes après le coucher », arrondies à l'heure pleine la plus proche. */
+export interface NightLimits {
+  /** Première heure volable du matin : « lever − 30 min » arrondi à l'heure pleine la plus proche (marge 08:29 → volable dès 08:00 ; marge 08:31 → volable dès 09:00). */
+  morningStart: number;
+  /** Première heure non volable du soir : « coucher + 30 min » arrondi à l'heure pleine la plus proche (marge 17:55 → volable jusquà 18:00 ; marge 18:01 → non volable dès 18:00). */
+  eveningStart: number;
 }
 
 /** Les prévisions d'un site et ses conditions météo actuelles. */

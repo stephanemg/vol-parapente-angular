@@ -73,6 +73,12 @@ interface ChartPoint {
 
 
 
+  /** Heure numérique de la colonne ; null pour le relevé courant (instantané, sans intervalle). */
+
+  hour: number | null;
+
+
+
   /** Nom du jour quand ce point en ouvre un nouveau ; sinon null. */
 
 
@@ -650,6 +656,10 @@ export class App implements OnInit, OnDestroy {
 
 
 
+          hour: hour.hh,
+
+
+
           dayLabel: null,
 
 
@@ -711,6 +721,10 @@ export class App implements OnInit, OnDestroy {
 
 
         hourLabel: 'obs',
+
+
+
+        hour: null,
 
 
 
@@ -803,6 +817,10 @@ export class App implements OnInit, OnDestroy {
 
 
           hourLabel: this.volService.formatHour(hour.hh),
+
+
+
+          hour: hour.hh,
 
 
 
@@ -1874,7 +1892,18 @@ export class App implements OnInit, OnDestroy {
 
 
 
-    return `${point.isObs ? 'Relevé courant' : point.hourLabel} · ${speed} · ${gust} · ${dir}`;
+    // La colonne « 17h » couvre l'intervalle 17 h → 18 h : l'étiquette seule se lit
+    // comme la fin du créneau, alors qu'une fenêtre « 13h-18h » s'étend jusqu'à
+    // 18 h non compris (dernière heure volable : 17h). Le relevé courant est
+    // instantané (heure nulle) : il reste sans intervalle.
+    const label =
+      point.hour === null
+        ? 'Relevé courant'
+        : `${point.hourLabel} → ${this.volService.formatHour((point.hour + 1) % 24)}`;
+
+
+
+    return `${label} · ${speed} · ${gust} · ${dir}`;
 
 
 

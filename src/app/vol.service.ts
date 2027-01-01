@@ -14,6 +14,8 @@ import {
 
   JsonObject,
 
+  NightLimits,
+
   OrientationOverride,
 
   ReferenceCity,
@@ -277,7 +279,7 @@ export class VolService {
 
    * Les prévisions affichées commencent aujourd'hui et couvrent le nombre de jours
 
-   * choisi dans l'interface, jusqu'à J+N inclus.
+   * choisi dans l'interface, jusquà J+N inclus.
 
    */
 
@@ -379,13 +381,24 @@ export class VolService {
 
       const current = this.getCurrentConditions(spot, station);
 
-      const evaluation = this.evaluateMoment(current.speed, current.direction, {
+      // Règle de nuit : « en ce moment » est non volable à moins de 30 minutes du lever ou du coucher, quel que soit le vent.
+      const evaluation = this.isNightHour(forecast.sunDays, now)
 
-        ...spot,
+        ? {
 
-        gust: current.gust,
+            flyable: false,
 
-      });
+            reason: this.nightReason(forecast.sunDays, now),
+
+          }
+
+        : this.evaluateMoment(current.speed, current.direction, {
+
+            ...spot,
+
+            gust: current.gust,
+
+          });
 
 
 
@@ -411,7 +424,7 @@ export class VolService {
 
         }
 
-        if (this.evaluateMoment(hour.v, hour.dir, { ...spot, gust: hour.gust }).flyable) {
+        if (!hour.night && this.evaluateMoment(hour.v, hour.dir, { ...spot, gust: hour.gust }).flyable) {
 
           goodHours += 1;
 
@@ -431,7 +444,7 @@ export class VolService {
 
         const hours = forecast.hours.filter(
 
-          (hour) => this.sameDay(hour, date) && this.isUpcomingHour(hour, now),
+          (hour) => this.sameDay(hour, date) && this.isUpcomingHour(hour, now) && !hour.night,
 
         );
 
@@ -457,7 +470,7 @@ export class VolService {
 
       const pastHours = forecast.hours.filter(
 
-        (hour) => this.sameDay(hour, today) && !this.isUpcomingHour(hour, now),
+        (hour) => this.sameDay(hour, today) && !this.isUpcomingHour(hour, now) && !hour.night,
 
       );
 
@@ -2047,7 +2060,7 @@ export class VolService {
 
 
 
-  /** Récupère le vent prévisionnel horaire d'un site, d'aujourd'hui inclus jusqu'à J+3. */
+  /** Récupère le vent prévisionnel horaire d'un site, d'aujourd'hui inclus jusquà J+3. */
 
   private async getForecast(spot: Spot): Promise<SpotForecast> {
 
@@ -2112,6 +2125,9 @@ export class VolService {
 
 
 
+    // Lever et coucher du soleil lus d'abord : ils marquent les heures non volables de la nuit.
+    const sunDays = this.parseSunTimes(response['daily']);
+
     const hours: WindHour[] = [];
 
     for (let index = 0; index < times.length; index += 1) {
@@ -2134,6 +2150,9 @@ export class VolService {
 
       const speed = this.numberInArray(speeds[index]) ?? 0;
 
+      // Règle parapente : les heures situées à moins de 30 minutes du lever ou du coucher sont non volables.
+      const night = this.isNightHour(sunDays, date);
+
       hours.push({
 
         ...date,
@@ -2145,6 +2164,8 @@ export class VolService {
         dir: this.numberInArray(directions[index]),
 
         gust: this.numberInArray(gusts[index]),
+
+        night,
 
       });
 
@@ -2178,7 +2199,7 @@ export class VolService {
 
       hours,
 
-      sunDays: this.parseSunTimes(response['daily']),
+      sunDays,
 
     };
 
@@ -2246,6 +2267,99 @@ export class VolService {
 
     return days;
 
+  }
+
+
+
+  /**
+   * Bornes horaires non volables d'une journée de prévision, selon la règle parapente
+   * « non volable 30 minutes avant le lever du soleil et 30 minutes après le coucher du soleil ».
+   *
+   * Chaque borne — « lever − 30 min » et « coucher + 30 min » — est ensuite arrondie à l'heure
+   * pleine la plus proche : l'arrondi vers l'heure supérieure est accepté lorsqu'il pèse 30
+   * minutes ou moins, sinon on reste à l'heure inférieure. La première heure volable du matin est
+   * donc la borne matinale arrondie ainsi (marge 08:29 → volable dès 08:00 ; marge 08:31 →
+   * volable dès 09:00), et la première heure non volable du soir la borne du soir arrondie ainsi
+   * (marge 17:55 → volable jusquà 18:00 ; marge 18:01 → non volable dès 18:00).
+   *
+   * Renvoie null si le jour est absent ou si lever/coucher sont illisibles : la journée n'est
+   * alors pas filtrée, la règle ne doit jamais bloquer l'analyse faute de données solaires.
+   */
+  nightLimitsFor(sunDays: DaySunTimes[], date: CalendarDate): NightLimits | null {
+    const day = sunDays.find((entry) => this.sameDay(entry.date, date));
+
+    if (day === undefined) {
+      return null;
+    }
+
+    const sunrise = this.parseApiDate(day.sunrise);
+    const sunset = this.parseApiDate(day.sunset);
+
+    if (sunrise === null || sunset === null) {
+      return null;
+    }
+
+    // Minutes depuis minuit, marge des ±30 minutes incluse.
+    const startMinutes = sunrise.hh * 60 + sunrise.min - 30;
+    const endMinutes = sunset.hh * 60 + sunset.min + 30;
+
+    return {
+      // Marge 08:29 → volable dès 08:00 ; marge 08:31 → volable dès 09:00.
+      morningStart: Math.max(0, this.roundMinutesToHour(startMinutes)),
+      // Marge 17:55 → volable jusquà 18:00 ; marge 18:01 → non volable dès 18:00.
+      eveningStart: Math.min(24, this.roundMinutesToHour(endMinutes)),
+    };
+  }
+
+  /**
+   * Arrondit un nombre de minutes depuis minuit à l'heure pleine la plus proche : l'arrondi vers
+   * l'heure supérieure est accepté lorsqu'il pèse 30 minutes ou moins, sinon on reste à l'heure
+   * inférieure (marge 08:29 → 08:00 ; marge 08:30 pile → 09:00 ; marge 08:31 → 09:00).
+   */
+  private roundMinutesToHour(minutes: number): number {
+    const hour = Math.floor(minutes / 60);
+    const rest = minutes - hour * 60;
+
+    // rest ≥ 30 ⇔ l'arrondi vers l'heure supérieure (60 − rest) pèse 30 minutes ou moins.
+    return rest >= 30 ? hour + 1 : hour;
+  }
+
+
+
+  /** True si l'heure tombe dans les heures non volables de la nuit (règle parapente, bornes arrondies à l'heure pleine la plus proche). */
+  private isNightHour(sunDays: DaySunTimes[], date: CalendarDate): boolean {
+    const nightLimits = this.nightLimitsFor(sunDays, date);
+
+    if (nightLimits === null || date.hh === undefined) {
+      return false;
+    }
+
+    return date.hh < nightLimits.morningStart || date.hh >= nightLimits.eveningStart;
+  }
+
+
+
+  /** Libellé « en ce moment » pendant la nuit, avec le lever et le coucher du soleil du jour. */
+  private nightReason(sunDays: DaySunTimes[], date: CalendarDate): string {
+    const day = sunDays.find((entry) => this.sameDay(entry.date, date));
+
+    return (
+      `nuit (lever ${this.formatClockTime(day?.sunrise ?? null)}, ` +
+      `coucher ${this.formatClockTime(day?.sunset ?? null)})`
+    );
+  }
+
+
+
+  /** Formate un datetime ISO « HH:mm » en « 08h33 » pour les libellés. */
+  private formatClockTime(value: string | null): string {
+    const parsed = this.parseApiDate(value);
+
+    if (parsed === null) {
+      return '--h--';
+    }
+
+    return `${String(parsed.hh).padStart(2, '0')}h${String(parsed.min).padStart(2, '0')}`;
   }
 
 
