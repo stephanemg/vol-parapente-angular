@@ -100,21 +100,21 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('Gohaud : O/ONO (270° à 292.5°)', () => {
+  it('Gohaud : O/NO (270° à 315°)', () => {
     expectSector(
       'Gohaud',
-      makeSpot('Gohaud', { override: { label: 'O/ONO', angles: [270, 292.5] } }),
+      makeSpot('Gohaud', { override: { label: 'O/NO', angles: [270, 315] } }),
       270,
-      292.5,
+      315,
     );
   });
 
-  it('Saint-Michel-Chef : O/ONO (270° à 292.5°)', () => {
+  it('Saint-Michel-Chef : O/NO (270° à 315°)', () => {
     expectSector(
       'Saint-Michel-Chef',
-      makeSpot('Saint-Michel-Chef', { override: { label: 'O/ONO', angles: [270, 292.5] } }),
+      makeSpot('Saint-Michel-Chef', { override: { label: 'O/NO', angles: [270, 315] } }),
       270,
-      292.5,
+      315,
     );
   });
 

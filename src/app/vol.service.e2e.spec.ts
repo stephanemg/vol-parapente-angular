@@ -32,7 +32,7 @@ function buildHourlyGrid(): {
     for (const hh of [0, 3, 6, 9, 12, 15, 18, 21]) {
       time.push(`2026-07-${String(day).padStart(2, '0')}T${String(hh).padStart(2, '0')}:00`);
       wind_speed_10m.push(15); // vent modéré constant : volable partout sur la grille
-      wind_direction_10m.push(280); // O — dans le secteur override de Gohaud [270°, 292,5°]
+      wind_direction_10m.push(280); // O — dans le secteur override de Gohaud [270°, 315°]
       wind_gusts_10m.push(20);
     }
   }
@@ -179,8 +179,8 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     // Page publique du site construite depuis l'identifiant SpotAiR.
     expect(result.spot.url).toBe('https://www.spotair.mobi/spot/gohaud1');
 
-    // Override d'orientation manuel pour « Gohaud » (O/ONO).
-    expect(result.spot.override?.label).toBe('O/ONO');
+    // Override d'orientation manuel pour « Gohaud » (O/NO).
+    expect(result.spot.override?.label).toBe('O/NO');
 
     // « En ce moment » : relevé de la station (15 km/h), pas l'actuel Open-Meteo (12 km/h).
     expect(result.speed).toBe(15);
@@ -189,7 +189,7 @@ describe('VolService — parcours de bout en bout avec réseau simulé', () => {
     expect(result.source).toContain('Station Test Gohaud');
     expect(typeof result.stationDistanceKm).toBe('number');
 
-    // Volable : 15 km/h suffisants, rafales cohérentes, direction dans le secteur O/ONO.
+    // Volable : 15 km/h suffisants, rafales cohérentes, direction dans le secteur O/NO.
     expect(result.flyable).toBe(true);
     expect(result.reason).toBe('conditions OK');
 
