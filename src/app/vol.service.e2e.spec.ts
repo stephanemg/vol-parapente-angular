@@ -32,7 +32,7 @@ function buildHourlyGrid(): {
     for (const hh of [0, 3, 6, 9, 12, 15, 18, 21]) {
       time.push(`2026-07-${String(day).padStart(2, '0')}T${String(hh).padStart(2, '0')}:00`);
       wind_speed_10m.push(15); // vent modéré constant : volable partout sur la grille
-      wind_direction_10m.push(280); // O — dans le secteur override de Gohaud [270°, 315°]
+      wind_direction_10m.push(280); // O — dans le secteur override de Gohaud [270°, 305°]
       wind_gusts_10m.push(20);
     }
   }

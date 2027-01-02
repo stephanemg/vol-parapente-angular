@@ -100,24 +100,41 @@ describe('VolService — secteurs d’orientation de vent', () => {
     );
   });
 
-  it('Gohaud : O/NO (270° à 315°)', () => {
+  it('Gohaud : O/NO (270° à 305°)', () => {
     expectSector(
       'Gohaud',
-      makeSpot('Gohaud', { override: { label: 'O/NO', angles: [270, 315] } }),
+      makeSpot('Gohaud', { override: { label: 'O/NO', angles: [270, 305] } }),
       270,
-      315,
+      305,
     );
   });
 
-  it('Saint-Michel-Chef : O/NO (270° à 315°)', () => {
+  it('Saint-Michel-Chef : O/NO (270° à 305°)', () => {
     expectSector(
       'Saint-Michel-Chef',
-      makeSpot('Saint-Michel-Chef', { override: { label: 'O/NO', angles: [270, 315] } }),
+      makeSpot('Saint-Michel-Chef', { override: { label: 'O/NO', angles: [270, 305] } }),
       270,
-      315,
+      305,
     );
   });
 
+  it('Plage de Gohaud : borne maximale effective à NO (315°), marge de 10° incluse', () => {
+    // Verrouille la valeur réelle de la table (et non un secteur saisi à la main) :
+    // la borne haute du secteur idéal (305°) augmentée de la marge (10°) atteint NO (315°).
+    const internals = service as unknown as {
+      orientationOverrideFor(names: string[]): Spot['override'];
+    };
+    const override = internals.orientationOverrideFor(['Plage de Gohaud']);
+    expect(override).not.toBeNull();
+    expect(override?.label).toBe('O/NO');
+    expect(override?.angles).toEqual([270, 305]);
+
+    // Comportement avec la vraie valeur de la table : 315° (NO) reste volable en marge,
+    // 316° (dépassement de la marge) est refusé.
+    const spot = makeSpot('Plage de Gohaud', { override });
+    expect(evaluate(spot, 315).flyable).toBe(true);
+    expect(evaluate(spot, 316).flyable).toBe(false);
+  });
   it('Piquet : S/SSO (180° à 202.5°)', () => {
     expectSector(
       'Piquet',

@@ -189,9 +189,9 @@ export class VolService {
 
     dolmen: { label: 'SO/SSE', angles: [157.5, 225] },
 
-    gohaud: { label: 'O/NO', angles: [270, 315] },
+    gohaud: { label: 'O/NO', angles: [270, 305] },
 
-    'saint michel chef': { label: 'O/NO', angles: [270, 315] },
+    'saint michel chef': { label: 'O/NO', angles: [270, 305] },
 
     chaudefonds: { label: 'N/NE', angles: [0, 45] },
 
